@@ -5,7 +5,7 @@ const User = require("../models/User");
 // Register a new user
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password, phone, role } = req.body;
+    const { name, email, password, phone } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -31,7 +31,7 @@ const registerUser = async (req, res) => {
       email: email.toLowerCase(),
       password: hashedPassword,
       phone,
-      role: role || "DONOR",
+      role: "DONOR",
     });
 
     res.status(201).json({
