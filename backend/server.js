@@ -6,6 +6,7 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const donorRoutes = require("./routes/donorRoutes");
 const hospitalRoutes = require("./routes/hospitalRoutes");
+const bloodRequestRoutes = require("./routes/bloodRequestRoutes");
 
 dotenv.config();
 
@@ -29,6 +30,10 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/donors", donorRoutes);
 app.use("/api/hospitals", hospitalRoutes);
+app.use(
+  "/api/blood-requests",
+  bloodRequestRoutes
+);
 
 // Server
 const PORT = process.env.PORT || 5000;
