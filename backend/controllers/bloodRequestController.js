@@ -27,6 +27,16 @@ const createBloodRequest = async (req, res) => {
       });
     }
 
+    // Validate emergency request
+if (urgencyLevel === "EMERGENCY") {
+  if (!reason || !location) {
+    return res.status(400).json({
+      message:
+        "Emergency requests require a reason and location.",
+    });
+  }
+}
+
     // Find hospital profile belonging to logged-in user
     const hospital = await Hospital.findOne({
       userId: req.user.userId,
@@ -67,6 +77,71 @@ const createBloodRequest = async (req, res) => {
   }
 };
 
+// Create emergency blood request
+const createEmergencyBloodRequest = async (req, res) => {
+  try {
+    const {
+      bloodGroup,
+      bloodComponent,
+      quantity,
+      reason,
+      requiredDate,
+      location,
+    } = req.body;
+
+    if (
+      !bloodGroup ||
+      !bloodComponent ||
+      !quantity ||
+      !reason ||
+      !requiredDate ||
+      !location
+    ) {
+      return res.status(400).json({
+        message:
+          "Blood group, blood component, quantity, reason, required date and location are required for emergency requests.",
+      });
+    }
+
+    const hospital = await Hospital.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!hospital) {
+      return res.status(404).json({
+        message: "Hospital profile not found.",
+      });
+    }
+
+    const bloodRequest = await BloodRequest.create({
+      hospitalId: hospital._id,
+      bloodGroup,
+      bloodComponent,
+      quantity,
+      urgencyLevel: "EMERGENCY",
+      reason,
+      requiredDate,
+      location,
+      status: "SUBMITTED",
+    });
+
+    res.status(201).json({
+      message:
+        "Emergency blood request created successfully.",
+      bloodRequest,
+    });
+  } catch (error) {
+    console.error(
+      "Create emergency blood request error:",
+      error.message
+    );
+
+    res.status(500).json({
+      message:
+        "Server error while creating emergency blood request.",
+    });
+  }
+};
 
 // Get requests created by logged-in hospital
 const getHospitalBloodRequests = async (req, res) => {
@@ -216,6 +291,7 @@ const updateBloodRequest = async (req, res) => {
 
 module.exports = {
   createBloodRequest,
+  createEmergencyBloodRequest,
   getHospitalBloodRequests,
   getBloodRequestById,
   updateBloodRequest,

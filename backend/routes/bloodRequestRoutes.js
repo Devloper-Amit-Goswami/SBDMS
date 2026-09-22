@@ -2,6 +2,7 @@ const express = require("express");
 
 const {
   createBloodRequest,
+  createEmergencyBloodRequest,
   getHospitalBloodRequests,
   getBloodRequestById,
   updateBloodRequest,
@@ -21,6 +22,13 @@ router.post(
   createBloodRequest
 );
 
+// Create emergency blood request
+router.post(
+  "/emergency",
+  protect,
+  authorizeRoles("HOSPITAL"),
+  createEmergencyBloodRequest
+);
 
 // Get all requests of logged-in hospital
 router.get(
