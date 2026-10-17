@@ -52,6 +52,7 @@ const bloodInventorySchema = new mongoose.Schema(
         "RESERVED",
         "NEAR_EXPIRY",
         "EXPIRED",
+        "CANCELLED",
       ],
       default: "AVAILABLE",
     },
