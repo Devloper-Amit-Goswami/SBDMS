@@ -3,6 +3,7 @@ const BloodBank = require("../models/BloodBank");
 const BloodInventory = require("../models/BloodInventory");
 
 // Create inventory transaction
+// Create a manual inventory adjustment transaction
 const createInventoryTransaction = async (req, res) => {
   try {
     const {
@@ -13,20 +14,39 @@ const createInventoryTransaction = async (req, res) => {
       reason,
     } = req.body;
 
-    if (
-      !inventoryId ||
-      !transactionType ||
-      quantity === undefined
-    ) {
+    if (!inventoryId || !transactionType || quantity === undefined) {
       return res.status(400).json({
         message:
           "Inventory ID, transaction type and quantity are required.",
       });
     }
 
-    if (quantity <= 0) {
+    // Generic transaction creation is restricted to adjustments.
+    // Other transaction types must be created by their workflows.
+    if (transactionType !== "ADJUSTMENT") {
       return res.status(400).json({
-        message: "Quantity must be greater than zero.",
+        message:
+          "Only ADJUSTMENT transactions can be recorded through this endpoint.",
+      });
+    }
+
+    if (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0) {
+      return res.status(400).json({
+        message: "Quantity must be a positive number.",
+      });
+    }
+
+    if (referenceId) {
+      return res.status(400).json({
+        message:
+          "Reference IDs are managed by the corresponding workflow.",
+      });
+    }
+
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({
+        message:
+          "A reason is required for manual inventory adjustments.",
       });
     }
 
@@ -51,19 +71,17 @@ const createInventoryTransaction = async (req, res) => {
       });
     }
 
-    const transaction =
-      await InventoryTransaction.create({
-        bloodBankId: bloodBank._id,
-        inventoryId: inventory._id,
-        transactionType,
-        quantity,
-        referenceId: referenceId || null,
-        reason,
-      });
+    const transaction = await InventoryTransaction.create({
+      bloodBankId: bloodBank._id,
+      inventoryId: inventory._id,
+      transactionType: "ADJUSTMENT",
+      quantity: Number(quantity),
+      referenceId: null,
+      reason: reason.trim(),
+    });
 
-    res.status(201).json({
-      message:
-        "Inventory transaction recorded successfully.",
+    return res.status(201).json({
+      message: "Inventory adjustment recorded successfully.",
       transaction,
     });
   } catch (error) {
@@ -72,7 +90,7 @@ const createInventoryTransaction = async (req, res) => {
       error.message
     );
 
-    res.status(500).json({
+    return res.status(500).json({
       message:
         "Server error while recording inventory transaction.",
     });

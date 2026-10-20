@@ -1,5 +1,7 @@
+const mongoose = require("mongoose");
 const BloodInventory = require("../models/BloodInventory");
 const BloodBank = require("../models/BloodBank");
+const InventoryTransaction = require("../models/InventoryTransaction");
 
 // Add blood inventory
 const addInventory = async (req, res) => {
@@ -29,6 +31,20 @@ const addInventory = async (req, res) => {
       });
     }
 
+const parsedExpiryDate = new Date(expiryDate);
+
+if (Number.isNaN(parsedExpiryDate.getTime())) {
+  return res.status(400).json({
+    message: "A valid expiry date is required.",
+  });
+}
+
+if (parsedExpiryDate <= new Date()) {
+  return res.status(400).json({
+    message: "Expired blood inventory cannot be added as available stock.",
+  });
+}
+
     const bloodBank = await BloodBank.findOne({
       userId: req.user.userId,
     });
@@ -44,7 +60,7 @@ const addInventory = async (req, res) => {
       bloodGroup,
       bloodComponent,
       quantity,
-      expiryDate,
+      expiryDate: parsedExpiryDate,
       status: "AVAILABLE",
     });
 
@@ -101,6 +117,7 @@ const getInventory = async (req, res) => {
 };
 
 // Update blood inventory
+// Update inventory metadata without bypassing stock workflows
 const updateInventory = async (req, res) => {
   try {
     const bloodBank = await BloodBank.findOne({
@@ -113,12 +130,28 @@ const updateInventory = async (req, res) => {
       });
     }
 
+    const forbiddenFields = [
+      "quantity",
+      "status",
+      "bloodBankId",
+    ];
+
+    const attemptedForbiddenField = forbiddenFields.find(
+      (field) => req.body[field] !== undefined
+    );
+
+    if (attemptedForbiddenField) {
+      return res.status(400).json({
+        message:
+          `The "${attemptedForbiddenField}" field cannot be changed directly. ` +
+          "Use the appropriate inventory workflow.",
+      });
+    }
+
     const allowedFields = [
       "bloodGroup",
       "bloodComponent",
-      "quantity",
       "expiryDate",
-      "status",
     ];
 
     const updates = {};
@@ -129,27 +162,41 @@ const updateInventory = async (req, res) => {
       }
     });
 
-    if (
-      updates.quantity !== undefined &&
-      updates.quantity < 0
-    ) {
+    if (Object.keys(updates).length === 0) {
       return res.status(400).json({
-        message: "Quantity cannot be negative.",
+        message: "No permitted fields provided for update.",
       });
     }
 
-    const inventory =
-      await BloodInventory.findOneAndUpdate(
-        {
-          _id: req.params.id,
-          bloodBankId: bloodBank._id,
-        },
-        updates,
-        {
-          new: true,
-          runValidators: true,
-        }
-      );
+    if (updates.expiryDate !== undefined) {
+      const newExpiryDate = new Date(updates.expiryDate);
+
+      if (Number.isNaN(newExpiryDate.getTime())) {
+        return res.status(400).json({
+          message: "A valid expiry date is required.",
+        });
+      }
+
+      updates.expiryDate = newExpiryDate;
+    }
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid inventory ID.",
+      });
+    }
+
+    const inventory = await BloodInventory.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        bloodBankId: bloodBank._id,
+      },
+      { $set: updates },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!inventory) {
       return res.status(404).json({
@@ -157,25 +204,27 @@ const updateInventory = async (req, res) => {
       });
     }
 
-    res.status(200).json({
-      message:
-        "Blood inventory updated successfully.",
+    return res.status(200).json({
+      message: "Blood inventory metadata updated successfully.",
       inventory,
     });
   } catch (error) {
-    console.error(
-      "Update inventory error:",
-      error.message
-    );
+    console.error("Update inventory error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while updating blood inventory.",
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid inventory update data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while updating blood inventory.",
     });
   }
 };
 
 // Delete blood inventory
+// Delete inventory only when it has no linked history
 const deleteInventory = async (req, res) => {
   try {
     const bloodBank = await BloodBank.findOne({
@@ -188,11 +237,16 @@ const deleteInventory = async (req, res) => {
       });
     }
 
-    const inventory =
-      await BloodInventory.findOneAndDelete({
-        _id: req.params.id,
-        bloodBankId: bloodBank._id,
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid inventory ID.",
       });
+    }
+
+    const inventory = await BloodInventory.findOne({
+      _id: req.params.id,
+      bloodBankId: bloodBank._id,
+    });
 
     if (!inventory) {
       return res.status(404).json({
@@ -200,19 +254,39 @@ const deleteInventory = async (req, res) => {
       });
     }
 
-    res.status(200).json({
-      message:
-        "Blood inventory deleted successfully.",
+    if (
+      inventory.quantity > 0 ||
+      inventory.status === "RESERVED"
+    ) {
+      return res.status(400).json({
+        message:
+          "Inventory with remaining or reserved stock cannot be deleted.",
+      });
+    }
+
+    const existingTransaction =
+      await InventoryTransaction.exists({
+        inventoryId: inventory._id,
+        bloodBankId: bloodBank._id,
+      });
+
+    if (existingTransaction) {
+      return res.status(409).json({
+        message:
+          "Inventory with transaction history cannot be deleted. Preserve it for audit purposes.",
+      });
+    }
+
+    await inventory.deleteOne();
+
+    return res.status(200).json({
+      message: "Blood inventory deleted successfully.",
     });
   } catch (error) {
-    console.error(
-      "Delete inventory error:",
-      error.message
-    );
+    console.error("Delete inventory error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while deleting blood inventory.",
+    return res.status(500).json({
+      message: "Server error while deleting blood inventory.",
     });
   }
 };
