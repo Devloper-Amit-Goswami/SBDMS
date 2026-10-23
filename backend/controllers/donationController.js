@@ -40,10 +40,7 @@ const createDonation = async (req, res) => {
     // Validate quantity
     const quantityNumber = Number(quantity);
 
-    if (
-      !Number.isFinite(quantityNumber) ||
-      quantityNumber <= 0
-    ) {
+    if (!Number.isFinite(quantityNumber) || quantityNumber <= 0) {
       return res.status(400).json({
         message: "Quantity must be greater than zero.",
       });
@@ -64,8 +61,7 @@ const createDonation = async (req, res) => {
 
     if (expiryDateValue <= donationDateValue) {
       return res.status(400).json({
-        message:
-          "Expiry date must be after donation date.",
+        message: "Expiry date must be after donation date.",
       });
     }
 
@@ -97,10 +93,7 @@ const createDonation = async (req, res) => {
     }
 
     // Ensure the donation blood group matches the donor profile
-    if (
-      donor.bloodGroup &&
-      donor.bloodGroup !== bloodGroup
-    ) {
+    if (donor.bloodGroup && donor.bloodGroup !== bloodGroup) {
       return res.status(400).json({
         message:
           "Donation blood group must match the donor's registered blood group.",
@@ -132,45 +125,42 @@ const createDonation = async (req, res) => {
               notes,
             },
           ],
-          { session }
+          { session },
         );
 
         donation = donationRecords[0];
 
         // 2. Create a separate inventory batch
-        const inventoryRecords =
-          await BloodInventory.create(
-            [
-              {
-                bloodBankId: bloodBank._id,
-                bloodGroup,
-                bloodComponent,
-                quantity: quantityNumber,
-                expiryDate: expiryDateValue,
-                status: "AVAILABLE",
-              },
-            ],
-            { session }
-          );
+        const inventoryRecords = await BloodInventory.create(
+          [
+            {
+              bloodBankId: bloodBank._id,
+              bloodGroup,
+              bloodComponent,
+              quantity: quantityNumber,
+              expiryDate: expiryDateValue,
+              status: "AVAILABLE",
+            },
+          ],
+          { session },
+        );
 
         inventory = inventoryRecords[0];
 
         // 3. Record the inventory transaction
-        const transactionRecords =
-          await InventoryTransaction.create(
-            [
-              {
-                bloodBankId: bloodBank._id,
-                inventoryId: inventory._id,
-                transactionType: "DONATION_IN",
-                quantity: quantityNumber,
-                referenceId: donation._id,
-                reason:
-                  "Inventory batch created from a recorded donation.",
-              },
-            ],
-            { session }
-          );
+        const transactionRecords = await InventoryTransaction.create(
+          [
+            {
+              bloodBankId: bloodBank._id,
+              inventoryId: inventory._id,
+              transactionType: "DONATION_IN",
+              quantity: quantityNumber,
+              referenceId: donation._id,
+              reason: "Inventory batch created from a recorded donation.",
+            },
+          ],
+          { session },
+        );
 
         transaction = transactionRecords[0];
       });
@@ -180,21 +170,16 @@ const createDonation = async (req, res) => {
 
     // Return success only after the transaction commits
     return res.status(201).json({
-      message:
-        "Donation recorded and inventory updated successfully.",
+      message: "Donation recorded and inventory updated successfully.",
       donation,
       inventory,
       transaction,
     });
   } catch (error) {
-    console.error(
-      "Create donation error:",
-      error
-    );
+    console.error("Create donation error:", error);
 
     return res.status(500).json({
-      message:
-        "Server error while recording donation and updating inventory.",
+      message: "Server error while recording donation and updating inventory.",
     });
   }
 };
@@ -215,10 +200,7 @@ const getBloodBankDonations = async (req, res) => {
     const donations = await Donation.find({
       bloodBankId: bloodBank._id,
     })
-      .populate(
-        "donorId",
-        "userId bloodGroup dateOfBirth gender address"
-      )
+      .populate("donorId", "userId bloodGroup dateOfBirth gender address")
       .sort({
         donationDate: -1,
       });
@@ -227,18 +209,13 @@ const getBloodBankDonations = async (req, res) => {
       donations,
     });
   } catch (error) {
-    console.error(
-      "Get blood bank donations error:",
-      error.message
-    );
+    console.error("Get blood bank donations error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving donations.",
+      message: "Server error while retrieving donations.",
     });
   }
 };
-
 
 // Get a specific donation
 const getDonationById = async (req, res) => {
@@ -256,10 +233,7 @@ const getDonationById = async (req, res) => {
     const donation = await Donation.findOne({
       _id: req.params.id,
       bloodBankId: bloodBank._id,
-    }).populate(
-      "donorId",
-      "userId bloodGroup dateOfBirth gender address"
-    );
+    }).populate("donorId", "userId bloodGroup dateOfBirth gender address");
 
     if (!donation) {
       return res.status(404).json({
@@ -271,18 +245,13 @@ const getDonationById = async (req, res) => {
       donation,
     });
   } catch (error) {
-    console.error(
-      "Get donation by ID error:",
-      error.message
-    );
+    console.error("Get donation by ID error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving donation.",
+      message: "Server error while retrieving donation.",
     });
   }
 };
-
 
 // Get donation history of a donor
 const getDonorDonations = async (req, res) => {
@@ -300,10 +269,7 @@ const getDonorDonations = async (req, res) => {
     const donations = await Donation.find({
       donorId: donor._id,
     })
-      .populate(
-        "bloodBankId",
-        "bloodBankName phone address"
-      )
+      .populate("bloodBankId", "bloodBankName phone address")
       .sort({
         donationDate: -1,
       });
@@ -312,18 +278,13 @@ const getDonorDonations = async (req, res) => {
       donations,
     });
   } catch (error) {
-    console.error(
-      "Get donor donations error:",
-      error.message
-    );
+    console.error("Get donor donations error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving donor donation history.",
+      message: "Server error while retrieving donor donation history.",
     });
   }
 };
-
 
 // Update donation status/notes
 
@@ -341,10 +302,7 @@ const updateDonation = async (req, res) => {
   try {
     const { status, notes, expiryDate } = req.body;
 
-    if (
-      status !== undefined &&
-      !allowedStatuses.includes(status)
-    ) {
+    if (status !== undefined && !allowedStatuses.includes(status)) {
       return res.status(400).json({
         message: "Invalid donation status.",
       });
@@ -385,13 +343,9 @@ const updateDonation = async (req, res) => {
     }
 
     if (
-      ["CANCELLED", "EXPIRED"].includes(
-        existingDonation.status
-      ) &&
-      (
-        status !== undefined &&
-        status !== existingDonation.status
-      )
+      ["CANCELLED", "EXPIRED"].includes(existingDonation.status) &&
+      status !== undefined &&
+      status !== existingDonation.status
     ) {
       return res.status(400).json({
         message:
@@ -418,23 +372,17 @@ const updateDonation = async (req, res) => {
 
       if (
         Number.isNaN(newExpiryDate.getTime()) ||
-        newExpiryDate <=
-          new Date(existingDonation.donationDate)
+        newExpiryDate <= new Date(existingDonation.donationDate)
       ) {
         return res.status(400).json({
-          message:
-            "Expiry date must be valid and after the donation date.",
+          message: "Expiry date must be valid and after the donation date.",
         });
       }
     }
 
-    if (
-      status === "EXPIRED" &&
-      newExpiryDate > new Date()
-    ) {
+    if (status === "EXPIRED" && newExpiryDate > new Date()) {
       return res.status(400).json({
-        message:
-          "A donation cannot be marked expired before its expiry date.",
+        message: "A donation cannot be marked expired before its expiry date.",
       });
     }
 
@@ -452,12 +400,11 @@ const updateDonation = async (req, res) => {
         throw new Error("DONATION_NOT_FOUND");
       }
 
-      const donationTransaction =
-        await InventoryTransaction.findOne({
-          bloodBankId: bloodBank._id,
-          referenceId: donation._id,
-          transactionType: "DONATION_IN",
-        }).session(session);
+      const donationTransaction = await InventoryTransaction.findOne({
+        bloodBankId: bloodBank._id,
+        referenceId: donation._id,
+        transactionType: "DONATION_IN",
+      }).session(session);
 
       if (!donationTransaction) {
         throw new Error("INVENTORY_LINK_NOT_FOUND");
@@ -472,15 +419,14 @@ const updateDonation = async (req, res) => {
         throw new Error("INVENTORY_NOT_FOUND");
       }
 
-      if (
-        ["CANCELLED", "EXPIRED"].includes(donation.status)
-      ) {
+      if (["CANCELLED", "EXPIRED"].includes(donation.status)) {
         throw new Error("DONATION_FINALIZED");
       }
 
       if (status === "CANCELLED") {
         if (
           inventory.status === "RESERVED" ||
+          (inventory.reservedQuantity || 0) > 0 ||
           inventory.quantity !== donation.quantity ||
           inventory.quantity <= 0
         ) {
@@ -506,7 +452,7 @@ const updateDonation = async (req, res) => {
                 "Inventory removed from stock because the associated donation was cancelled.",
             },
           ],
-          { session }
+          { session },
         );
 
         donation.status = "CANCELLED";
@@ -543,7 +489,7 @@ const updateDonation = async (req, res) => {
                   "Inventory batch marked expired with its associated donation.",
               },
             ],
-            { session }
+            { session },
           );
         }
 
@@ -558,18 +504,14 @@ const updateDonation = async (req, res) => {
     });
 
     return res.status(200).json({
-      message:
-        "Donation and associated inventory updated successfully.",
+      message: "Donation and associated inventory updated successfully.",
       donation: updatedDonation,
     });
   } catch (error) {
     console.error("Update donation error:", error);
 
     const errors = {
-      DONATION_NOT_FOUND: [
-        404,
-        "Donation not found.",
-      ],
+      DONATION_NOT_FOUND: [404, "Donation not found."],
       INVENTORY_LINK_NOT_FOUND: [
         409,
         "The donation's inventory transaction link was not found.",
@@ -597,8 +539,7 @@ const updateDonation = async (req, res) => {
     }
 
     return res.status(500).json({
-      message:
-        "Server error while updating donation and inventory.",
+      message: "Server error while updating donation and inventory.",
     });
   } finally {
     if (session) {

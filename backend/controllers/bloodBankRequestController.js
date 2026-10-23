@@ -1,0 +1,119 @@
+
+const mongoose = require("mongoose");
+const BloodBank = require("../models/BloodBank");
+const BloodRequest = require("../models/BloodRequest");
+
+// Get unassigned requests and requests assigned to this blood bank
+const getBloodBankRequests = async (req, res) => {
+  try {
+    const bloodBank = await BloodBank.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!bloodBank) {
+      return res.status(404).json({
+        message: "Blood bank profile not found.",
+      });
+    }
+
+    const requests = await BloodRequest.find({
+      $or: [
+        {
+          bloodBankId: null,
+          status: "SUBMITTED",
+        },
+        {
+          bloodBankId: bloodBank._id,
+        },
+      ],
+    })
+      .populate("hospitalId")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({ requests });
+  } catch (error) {
+    console.error("Get blood-bank requests error:", error.message);
+
+    return res.status(500).json({
+      message: "Server error while retrieving blood-bank requests.",
+    });
+  }
+};
+
+// Atomically claim an unassigned submitted request
+const claimBloodRequest = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid blood request ID.",
+      });
+    }
+
+    const bloodBank = await BloodBank.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!bloodBank) {
+      return res.status(404).json({
+        message: "Blood bank profile not found.",
+      });
+    }
+
+    const bloodRequest = await BloodRequest.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        bloodBankId: null,
+        status: "SUBMITTED",
+      },
+      {
+        $set: {
+          bloodBankId: bloodBank._id,
+          status: "UNDER_REVIEW",
+        },
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
+    );
+
+    if (!bloodRequest) {
+      const existingRequest = await BloodRequest.findById(
+        req.params.id
+      );
+
+      if (!existingRequest) {
+        return res.status(404).json({
+          message: "Blood request not found.",
+        });
+      }
+
+      return res.status(409).json({
+        message:
+          "This request is already claimed or is no longer available.",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Blood request claimed successfully.",
+      bloodRequest,
+    });
+  } catch (error) {
+    console.error("Claim blood request error:", error.message);
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid blood request data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while claiming blood request.",
+    });
+  }
+};
+
+module.exports = {
+  getBloodBankRequests,
+  claimBloodRequest,
+};

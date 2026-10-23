@@ -40,6 +40,19 @@ const bloodInventorySchema = new mongoose.Schema(
       min: 0,
     },
 
+    reservedQuantity: {
+  type: Number,
+  required: true,
+  min: 0,
+  default: 0,
+  validate: {
+    validator: function (value) {
+      return value <= this.quantity;
+    },
+    message: "Reserved quantity cannot exceed total quantity.",
+  },
+},
+
     expiryDate: {
       type: Date,
       required: true,
