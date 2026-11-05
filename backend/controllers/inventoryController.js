@@ -6,12 +6,7 @@ const InventoryTransaction = require("../models/InventoryTransaction");
 // Add blood inventory
 const addInventory = async (req, res) => {
   try {
-    const {
-      bloodGroup,
-      bloodComponent,
-      quantity,
-      expiryDate,
-    } = req.body;
+    const { bloodGroup, bloodComponent, quantity, expiryDate } = req.body;
 
     if (
       !bloodGroup ||
@@ -31,19 +26,19 @@ const addInventory = async (req, res) => {
       });
     }
 
-const parsedExpiryDate = new Date(expiryDate);
+    const parsedExpiryDate = new Date(expiryDate);
 
-if (Number.isNaN(parsedExpiryDate.getTime())) {
-  return res.status(400).json({
-    message: "A valid expiry date is required.",
-  });
-}
+    if (Number.isNaN(parsedExpiryDate.getTime())) {
+      return res.status(400).json({
+        message: "A valid expiry date is required.",
+      });
+    }
 
-if (parsedExpiryDate <= new Date()) {
-  return res.status(400).json({
-    message: "Expired blood inventory cannot be added as available stock.",
-  });
-}
+    if (parsedExpiryDate <= new Date()) {
+      return res.status(400).json({
+        message: "Expired blood inventory cannot be added as available stock.",
+      });
+    }
 
     const bloodBank = await BloodBank.findOne({
       userId: req.user.userId,
@@ -69,14 +64,10 @@ if (parsedExpiryDate <= new Date()) {
       inventory,
     });
   } catch (error) {
-    console.error(
-      "Add inventory error:",
-      error.message
-    );
+    console.error("Add inventory error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while adding blood inventory.",
+      message: "Server error while adding blood inventory.",
     });
   }
 };
@@ -104,14 +95,10 @@ const getInventory = async (req, res) => {
       inventory,
     });
   } catch (error) {
-    console.error(
-      "Get inventory error:",
-      error.message
-    );
+    console.error("Get inventory error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving blood inventory.",
+      message: "Server error while retrieving blood inventory.",
     });
   }
 };
@@ -130,14 +117,10 @@ const updateInventory = async (req, res) => {
       });
     }
 
-    const forbiddenFields = [
-      "quantity",
-      "status",
-      "bloodBankId",
-    ];
+    const forbiddenFields = ["quantity", "status", "bloodBankId"];
 
     const attemptedForbiddenField = forbiddenFields.find(
-      (field) => req.body[field] !== undefined
+      (field) => req.body[field] !== undefined,
     );
 
     if (attemptedForbiddenField) {
@@ -148,11 +131,7 @@ const updateInventory = async (req, res) => {
       });
     }
 
-    const allowedFields = [
-      "bloodGroup",
-      "bloodComponent",
-      "expiryDate",
-    ];
+    const allowedFields = ["bloodGroup", "bloodComponent", "expiryDate"];
 
     const updates = {};
 
@@ -171,9 +150,34 @@ const updateInventory = async (req, res) => {
     if (updates.expiryDate !== undefined) {
       const newExpiryDate = new Date(updates.expiryDate);
 
-      if (Number.isNaN(newExpiryDate.getTime())) {
+      if (
+        Number.isNaN(newExpiryDate.getTime()) ||
+        newExpiryDate <= new Date()
+      ) {
         return res.status(400).json({
-          message: "A valid expiry date is required.",
+          message: "A valid future expiry date is required.",
+        });
+      }
+
+      const existingInventory = await BloodInventory.findOne({
+        _id: req.params.id,
+        bloodBankId: bloodBank._id,
+      });
+
+      if (!existingInventory) {
+        return res.status(404).json({
+          message: "Inventory record not found.",
+        });
+      }
+
+      if (
+        existingInventory.status !== "AVAILABLE" ||
+        existingInventory.reservedQuantity > 0 ||
+        existingInventory.quantity <= 0
+      ) {
+        return res.status(400).json({
+          message:
+            "Expiry date cannot be changed for reserved, processed, depleted, or unavailable inventory.",
         });
       }
 
@@ -195,7 +199,7 @@ const updateInventory = async (req, res) => {
       {
         new: true,
         runValidators: true,
-      }
+      },
     );
 
     if (!inventory) {
@@ -254,21 +258,17 @@ const deleteInventory = async (req, res) => {
       });
     }
 
-    if (
-      inventory.quantity > 0 ||
-      inventory.status === "RESERVED"
-    ) {
+    if (inventory.quantity > 0 || inventory.status === "RESERVED") {
       return res.status(400).json({
         message:
           "Inventory with remaining or reserved stock cannot be deleted.",
       });
     }
 
-    const existingTransaction =
-      await InventoryTransaction.exists({
-        inventoryId: inventory._id,
-        bloodBankId: bloodBank._id,
-      });
+    const existingTransaction = await InventoryTransaction.exists({
+      inventoryId: inventory._id,
+      bloodBankId: bloodBank._id,
+    });
 
     if (existingTransaction) {
       return res.status(409).json({

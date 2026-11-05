@@ -553,7 +553,7 @@ const issueBloodReservation = async (req, res) => {
 
         inventory.status =
           inventory.quantity === 0
-            ? "CANCELLED"
+            ? "DEPLETED"
             : inventory.reservedQuantity >= inventory.quantity
               ? "RESERVED"
               : "AVAILABLE";

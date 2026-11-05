@@ -66,6 +66,7 @@ const donationSchema = new mongoose.Schema(
       type: String,
       enum: [
         "RECORDED",
+        "ACCEPTED",
         "PROCESSED",
         "USED",
         "EXPIRED",

@@ -130,39 +130,44 @@ const createDonation = async (req, res) => {
 
         donation = donationRecords[0];
 
-        // 2. Create a separate inventory batch
-        const inventoryRecords = await BloodInventory.create(
-          [
-            {
-              bloodBankId: bloodBank._id,
-              bloodGroup,
-              bloodComponent,
-              quantity: quantityNumber,
-              expiryDate: expiryDateValue,
-              status: "AVAILABLE",
-            },
-          ],
-          { session },
-        );
+        // Inventory is created only after the donation is accepted.
+        // A newly recorded donation must not enter available stock.
+        inventory = null;
+        transaction = null;
 
-        inventory = inventoryRecords[0];
+        if (donation.status === "ACCEPTED") {
+          const inventoryRecords = await BloodInventory.create(
+            [
+              {
+                bloodBankId: bloodBank._id,
+                bloodGroup,
+                bloodComponent,
+                quantity: quantityNumber,
+                expiryDate: expiryDateValue,
+                status: "AVAILABLE",
+              },
+            ],
+            { session },
+          );
 
-        // 3. Record the inventory transaction
-        const transactionRecords = await InventoryTransaction.create(
-          [
-            {
-              bloodBankId: bloodBank._id,
-              inventoryId: inventory._id,
-              transactionType: "DONATION_IN",
-              quantity: quantityNumber,
-              referenceId: donation._id,
-              reason: "Inventory batch created from a recorded donation.",
-            },
-          ],
-          { session },
-        );
+          inventory = inventoryRecords[0];
 
-        transaction = transactionRecords[0];
+          const transactionRecords = await InventoryTransaction.create(
+            [
+              {
+                bloodBankId: bloodBank._id,
+                inventoryId: inventory._id,
+                transactionType: "DONATION_IN",
+                quantity: quantityNumber,
+                referenceId: donation._id,
+                reason: "Inventory batch created from an accepted donation.",
+              },
+            ],
+            { session },
+          );
+
+          transaction = transactionRecords[0];
+        }
       });
     } finally {
       await session.endSession();
@@ -170,7 +175,8 @@ const createDonation = async (req, res) => {
 
     // Return success only after the transaction commits
     return res.status(201).json({
-      message: "Donation recorded and inventory updated successfully.",
+      message:
+        "Donation recorded successfully. Inventory will be updated after acceptance.",
       donation,
       inventory,
       transaction,
@@ -291,6 +297,7 @@ const getDonorDonations = async (req, res) => {
 const updateDonation = async (req, res) => {
   const allowedStatuses = [
     "RECORDED",
+    "ACCEPTED",
     "PROCESSED",
     "USED",
     "EXPIRED",
@@ -315,6 +322,12 @@ const updateDonation = async (req, res) => {
       });
     }
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid donation ID.",
+      });
+    }
+
     const bloodBank = await BloodBank.findOne({
       userId: req.user.userId,
     });
@@ -322,67 +335,6 @@ const updateDonation = async (req, res) => {
     if (!bloodBank) {
       return res.status(404).json({
         message: "Blood bank profile not found.",
-      });
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({
-        message: "Invalid donation ID.",
-      });
-    }
-
-    const existingDonation = await Donation.findOne({
-      _id: req.params.id,
-      bloodBankId: bloodBank._id,
-    });
-
-    if (!existingDonation) {
-      return res.status(404).json({
-        message: "Donation not found.",
-      });
-    }
-
-    if (
-      ["CANCELLED", "EXPIRED"].includes(existingDonation.status) &&
-      status !== undefined &&
-      status !== existingDonation.status
-    ) {
-      return res.status(400).json({
-        message:
-          "A cancelled or expired donation cannot be reactivated or assigned another status.",
-      });
-    }
-
-    if (
-      existingDonation.status === "CANCELLED" ||
-      existingDonation.status === "EXPIRED"
-    ) {
-      if (expiryDate !== undefined) {
-        return res.status(400).json({
-          message:
-            "The expiry date of a cancelled or expired donation cannot be changed.",
-        });
-      }
-    }
-
-    let newExpiryDate = existingDonation.expiryDate;
-
-    if (expiryDate !== undefined) {
-      newExpiryDate = new Date(expiryDate);
-
-      if (
-        Number.isNaN(newExpiryDate.getTime()) ||
-        newExpiryDate <= new Date(existingDonation.donationDate)
-      ) {
-        return res.status(400).json({
-          message: "Expiry date must be valid and after the donation date.",
-        });
-      }
-    }
-
-    if (status === "EXPIRED" && newExpiryDate > new Date()) {
-      return res.status(400).json({
-        message: "A donation cannot be marked expired before its expiry date.",
       });
     }
 
@@ -400,81 +352,193 @@ const updateDonation = async (req, res) => {
         throw new Error("DONATION_NOT_FOUND");
       }
 
-      const donationTransaction = await InventoryTransaction.findOne({
+      const finalStatuses = ["CANCELLED", "EXPIRED"];
+
+      if (finalStatuses.includes(donation.status)) {
+        if (
+          (status !== undefined && status !== donation.status) ||
+          expiryDate !== undefined
+        ) {
+          throw new Error("DONATION_FINALIZED");
+        }
+
+        if (notes !== undefined) {
+          donation.notes = notes;
+          await donation.save({ session });
+        }
+
+        updatedDonation = donation;
+        return;
+      }
+
+      let newExpiryDate = donation.expiryDate;
+
+      if (expiryDate !== undefined) {
+        newExpiryDate = new Date(expiryDate);
+
+        if (
+          Number.isNaN(newExpiryDate.getTime()) ||
+          newExpiryDate <= new Date(donation.donationDate)
+        ) {
+          throw new Error("INVALID_EXPIRY_DATE");
+        }
+      }
+
+      // Validate donation status transitions.
+      if (status !== undefined && status !== donation.status) {
+        const allowedTransitions = {
+          RECORDED: ["ACCEPTED", "CANCELLED", "EXPIRED"],
+          ACCEPTED: ["PROCESSED", "CANCELLED", "EXPIRED"],
+          PROCESSED: ["EXPIRED"],
+          CANCELLED: [],
+          EXPIRED: [],
+        };
+
+        const permittedStatuses = allowedTransitions[donation.status] || [];
+
+        if (!permittedStatuses.includes(status)) {
+          throw new Error("INVALID_DONATION_STATUS_TRANSITION");
+        }
+      }
+
+      const existingInventoryTransaction = await InventoryTransaction.findOne({
         bloodBankId: bloodBank._id,
         referenceId: donation._id,
         transactionType: "DONATION_IN",
       }).session(session);
 
-      if (!donationTransaction) {
-        throw new Error("INVENTORY_LINK_NOT_FOUND");
+      let inventory = null;
+
+      if (existingInventoryTransaction) {
+        inventory = await BloodInventory.findOne({
+          _id: existingInventoryTransaction.inventoryId,
+          bloodBankId: bloodBank._id,
+        }).session(session);
+
+        if (!inventory) {
+          throw new Error("INVENTORY_NOT_FOUND");
+        }
       }
 
-      const inventory = await BloodInventory.findOne({
-        _id: donationTransaction.inventoryId,
-        bloodBankId: bloodBank._id,
-      }).session(session);
-
-      if (!inventory) {
-        throw new Error("INVENTORY_NOT_FOUND");
-      }
-
-      if (["CANCELLED", "EXPIRED"].includes(donation.status)) {
-        throw new Error("DONATION_FINALIZED");
-      }
-
-      if (status === "CANCELLED") {
-        if (
-          inventory.status === "RESERVED" ||
-          (inventory.reservedQuantity || 0) > 0 ||
-          inventory.quantity !== donation.quantity ||
-          inventory.quantity <= 0
-        ) {
-          throw new Error("CANCELLATION_NOT_SAFE");
+      // Accept only a recorded donation and add its stock once.
+      if (status === "ACCEPTED" && donation.status === "RECORDED") {
+        if (newExpiryDate <= new Date()) {
+          throw new Error("DONATION_EXPIRED");
         }
 
-        const cancelledQuantity = inventory.quantity;
+        if (existingInventoryTransaction) {
+          throw new Error("DONATION_ALREADY_IN_INVENTORY");
+        }
 
-        inventory.quantity = 0;
-        inventory.status = "CANCELLED";
+        const inventoryRecords = await BloodInventory.create(
+          [
+            {
+              bloodBankId: bloodBank._id,
+              bloodGroup: donation.bloodGroup,
+              bloodComponent: donation.bloodComponent,
+              quantity: donation.quantity,
+              expiryDate: newExpiryDate,
+              status: "AVAILABLE",
+            },
+          ],
+          { session },
+        );
 
-        await inventory.save({ session });
+        inventory = inventoryRecords[0];
 
         await InventoryTransaction.create(
           [
             {
               bloodBankId: bloodBank._id,
               inventoryId: inventory._id,
-              transactionType: "ADJUSTMENT",
-              quantity: cancelledQuantity,
+              transactionType: "DONATION_IN",
+              quantity: donation.quantity,
               referenceId: donation._id,
-              reason:
-                "Inventory removed from stock because the associated donation was cancelled.",
+              reason: "Inventory batch created after donation acceptance.",
             },
           ],
           { session },
         );
+      }
 
-        donation.status = "CANCELLED";
-      } else {
-        if (status !== undefined) {
-          donation.status = status;
+      // Keep the donation and its inventory expiry date synchronized.
+      if (expiryDate !== undefined) {
+        if (!inventory) {
+          throw new Error("INVENTORY_LINK_NOT_FOUND");
         }
 
-        if (expiryDate !== undefined) {
-          donation.expiryDate = newExpiryDate;
-          inventory.expiryDate = newExpiryDate;
+        if (
+          inventory.reservedQuantity > 0 ||
+          inventory.quantity !== donation.quantity
+        ) {
+          throw new Error("EXPIRY_UPDATE_NOT_SAFE");
+        }
 
-          if (newExpiryDate <= new Date()) {
-            inventory.status = "EXPIRED";
+        if (newExpiryDate <= new Date()) {
+          throw new Error("DONATION_EXPIRED");
+        }
+
+        inventory.expiryDate = newExpiryDate;
+        await inventory.save({ session });
+
+        donation.expiryDate = newExpiryDate;
+      }
+
+      if (status === "CANCELLED") {
+        // A recorded donation has not entered inventory yet.
+        // It can be cancelled without an inventory transaction.
+        if (donation.status === "RECORDED" && !inventory) {
+          // No inventory changes are required.
+        } else {
+          if (!inventory) {
+            throw new Error("INVENTORY_LINK_NOT_FOUND");
           }
 
+          if (
+            inventory.reservedQuantity > 0 ||
+            inventory.quantity !== donation.quantity ||
+            inventory.quantity <= 0 ||
+            inventory.status !== "AVAILABLE"
+          ) {
+            throw new Error("EXPIRY_UPDATE_NOT_SAFE");
+          }
+
+          const cancelledQuantity = inventory.quantity;
+
+          inventory.quantity = 0;
+          inventory.status = "CANCELLED";
           await inventory.save({ session });
+
+          await InventoryTransaction.create(
+            [
+              {
+                bloodBankId: bloodBank._id,
+                inventoryId: inventory._id,
+                transactionType: "ADJUSTMENT",
+                quantity: cancelledQuantity,
+                referenceId: donation._id,
+                reason: "Inventory removed because the donation was cancelled.",
+              },
+            ],
+            { session },
+          );
+        }
+      }
+
+      if (status === "EXPIRED") {
+        if (newExpiryDate > new Date()) {
+          throw new Error("DONATION_NOT_YET_EXPIRED");
         }
 
-        if (status === "EXPIRED") {
-          inventory.status = "EXPIRED";
+        // A recorded donation has no inventory batch.
+        if (donation.status === "RECORDED" && !inventory) {
+          // No inventory changes are required.
+        } else {
+          if (!inventory) {
+            throw new Error("INVENTORY_LINK_NOT_FOUND");
+          }
 
+          inventory.status = "EXPIRED";
           await inventory.save({ session });
 
           await InventoryTransaction.create(
@@ -485,17 +549,20 @@ const updateDonation = async (req, res) => {
                 transactionType: "EXPIRED",
                 quantity: inventory.quantity,
                 referenceId: donation._id,
-                reason:
-                  "Inventory batch marked expired with its associated donation.",
+                reason: "Inventory batch marked expired.",
               },
             ],
             { session },
           );
         }
+      }
 
-        if (notes !== undefined) {
-          donation.notes = notes;
-        }
+      if (status !== undefined) {
+        donation.status = status;
+      }
+
+      if (notes !== undefined) {
+        donation.notes = notes;
       }
 
       await donation.save({ session });
@@ -522,11 +589,35 @@ const updateDonation = async (req, res) => {
       ],
       DONATION_FINALIZED: [
         400,
-        "A cancelled or expired donation cannot be modified.",
+        "A cancelled or expired donation cannot be reactivated or have its expiry date changed.",
       ],
       CANCELLATION_NOT_SAFE: [
         409,
         "Cancellation is blocked because inventory may be reserved, consumed, or otherwise changed.",
+      ],
+      DONATION_ALREADY_IN_INVENTORY: [
+        409,
+        "This donation has already been added to inventory.",
+      ],
+      DONATION_EXPIRED: [
+        400,
+        "An expired or past-expiry donation cannot be accepted into inventory.",
+      ],
+      INVALID_DONATION_STATUS_TRANSITION: [
+        400,
+        "The requested donation status transition is not allowed.",
+      ],
+      INVALID_EXPIRY_DATE: [
+        400,
+        "Expiry date must be valid and after the donation date.",
+      ],
+      EXPIRY_UPDATE_NOT_SAFE: [
+        409,
+        "Expiry date cannot be changed after inventory stock has been reserved or consumed.",
+      ],
+      DONATION_NOT_YET_EXPIRED: [
+        400,
+        "A donation cannot be marked expired before its expiry date.",
       ],
     };
 
