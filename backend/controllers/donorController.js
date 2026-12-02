@@ -1,5 +1,30 @@
 const Donor = require("../models/Donor");
 
+const isValidLocation = (location) => {
+  if (!location || location.type !== "Point") {
+    return false;
+  }
+
+  const { coordinates } = location;
+
+  if (!Array.isArray(coordinates) || coordinates.length !== 2) {
+    return false;
+  }
+
+  const [longitude, latitude] = coordinates;
+
+  return (
+    typeof longitude === "number" &&
+    typeof latitude === "number" &&
+    Number.isFinite(longitude) &&
+    Number.isFinite(latitude) &&
+    longitude >= -180 &&
+    longitude <= 180 &&
+    latitude >= -90 &&
+    latitude <= 90
+  );
+};
+
 // Create donor profile
 const createDonorProfile = async (req, res) => {
   try {
@@ -11,6 +36,12 @@ const createDonorProfile = async (req, res) => {
       location,
       availabilityStatus,
     } = req.body;
+
+    if (location !== undefined && !isValidLocation(location)) {
+      return res.status(400).json({
+        message: "Invalid GeoJSON location coordinates.",
+      });
+    }
 
     if (!bloodGroup || !dateOfBirth || !gender) {
       return res.status(400).json({
@@ -51,16 +82,12 @@ const createDonorProfile = async (req, res) => {
   }
 };
 
-
 // Get logged-in donor profile
 const getDonorProfile = async (req, res) => {
   try {
     const donor = await Donor.findOne({
       userId: req.user.userId,
-    }).populate(
-      "userId",
-      "name email phone role"
-    );
+    }).populate("userId", "name email phone role");
 
     if (!donor) {
       return res.status(404).json({
@@ -80,7 +107,6 @@ const getDonorProfile = async (req, res) => {
   }
 };
 
-
 // Update logged-in donor profile
 const updateDonorProfile = async (req, res) => {
   try {
@@ -96,6 +122,15 @@ const updateDonorProfile = async (req, res) => {
 
     const updates = {};
 
+    if (
+      req.body.location !== undefined &&
+      !isValidLocation(req.body.location)
+    ) {
+      return res.status(400).json({
+        message: "Invalid GeoJSON location coordinates.",
+      });
+    }
+
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
         updates[field] = req.body[field];
@@ -110,7 +145,7 @@ const updateDonorProfile = async (req, res) => {
       {
         new: true,
         runValidators: true,
-      }
+      },
     );
 
     if (!donor) {
@@ -132,9 +167,98 @@ const updateDonorProfile = async (req, res) => {
   }
 };
 
+// Find nearby available donors
+const getNearbyDonors = async (req, res) => {
+  try {
+    const longitude = Number(req.query.longitude);
+    const latitude = Number(req.query.latitude);
+
+    const maxDistance =
+      req.query.maxDistance === undefined
+        ? 50000
+        : Number(req.query.maxDistance);
+
+    const { bloodGroup } = req.query;
+
+    if (
+      req.query.longitude === undefined ||
+      req.query.latitude === undefined ||
+      !Number.isFinite(longitude) ||
+      !Number.isFinite(latitude) ||
+      longitude < -180 ||
+      longitude > 180 ||
+      latitude < -90 ||
+      latitude > 90
+    ) {
+      return res.status(400).json({
+        message: "Valid longitude and latitude are required.",
+      });
+    }
+
+    if (
+      !Number.isFinite(maxDistance) ||
+      maxDistance <= 0 ||
+      maxDistance > 100000
+    ) {
+      return res.status(400).json({
+        message: "Maximum distance must be between 1 and 100000 meters.",
+      });
+    }
+
+    const allowedBloodGroups = [
+      "A+",
+      "A-",
+      "B+",
+      "B-",
+      "AB+",
+      "AB-",
+      "O+",
+      "O-",
+    ];
+
+    if (bloodGroup && !allowedBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({
+        message: "Invalid blood group.",
+      });
+    }
+
+    const filter = {
+      availabilityStatus: "AVAILABLE",
+      location: {
+        $near: {
+          $geometry: {
+            type: "Point",
+            coordinates: [longitude, latitude],
+          },
+          $maxDistance: maxDistance,
+        },
+      },
+    };
+
+    if (bloodGroup) {
+      filter.bloodGroup = bloodGroup;
+    }
+
+    const donors = await Donor.find(filter).select(
+      "bloodGroup address location availabilityStatus",
+    );
+
+    res.status(200).json({
+      count: donors.length,
+      donors,
+    });
+  } catch (error) {
+    console.error("Nearby donors error:", error.message);
+
+    res.status(500).json({
+      message: "Server error while searching nearby donors.",
+    });
+  }
+};
 
 module.exports = {
   createDonorProfile,
   getDonorProfile,
   updateDonorProfile,
+  getNearbyDonors,
 };

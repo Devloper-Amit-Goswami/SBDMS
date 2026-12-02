@@ -11,6 +11,7 @@ const bloodBankRoutes = require("./routes/bloodBankRoutes");
 const inventoryRoutes = require("./routes/inventoryRoutes");
 const inventoryTransactionRoutes = require("./routes/inventoryTransactionRoutes");
 const donationRoutes = require("./routes/donationRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 dotenv.config();
 
@@ -39,6 +40,7 @@ app.use("/api/blood-banks", bloodBankRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/inventory-transactions", inventoryTransactionRoutes);
 app.use("/api/donations", donationRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Server
 const PORT = process.env.PORT || 5000;

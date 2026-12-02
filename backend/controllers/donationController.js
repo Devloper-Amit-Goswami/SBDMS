@@ -4,6 +4,7 @@ const Donor = require("../models/Donor");
 const BloodBank = require("../models/BloodBank");
 const BloodInventory = require("../models/BloodInventory");
 const InventoryTransaction = require("../models/InventoryTransaction");
+const Notification = require("../models/Notification");
 
 // Create a donation record
 
@@ -557,6 +558,8 @@ const updateDonation = async (req, res) => {
         }
       }
 
+      const wasRecorded = donation.status === "RECORDED";
+
       if (status !== undefined) {
         donation.status = status;
       }
@@ -566,6 +569,24 @@ const updateDonation = async (req, res) => {
       }
 
       await donation.save({ session });
+
+      // Notify donor after successful donation acceptance.
+      if (wasRecorded && status === "ACCEPTED") {
+        await Notification.create(
+          [
+            {
+              recipientId: donation.donorId,
+              type: "DONATION_ACCEPTED",
+              title: "Donation Accepted",
+              message:
+                "Your blood donation has been accepted and added to blood bank inventory.",
+              relatedId: donation._id,
+              relatedModel: "Donation",
+            },
+          ],
+          { session },
+        );
+      }
 
       updatedDonation = donation;
     });

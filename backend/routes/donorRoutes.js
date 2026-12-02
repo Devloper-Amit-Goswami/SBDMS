@@ -4,6 +4,7 @@ const {
   createDonorProfile,
   getDonorProfile,
   updateDonorProfile,
+  getNearbyDonors,
 } = require("../controllers/donorController");
 
 const protect = require("../middleware/authMiddleware");
@@ -11,6 +12,13 @@ const authorizeRoles = require("../middleware/roleMiddleware");
 
 const router = express.Router();
 
+// Find nearby available donors
+router.get(
+  "/nearby",
+  protect,
+  authorizeRoles("BLOOD_BANK"),
+  getNearbyDonors
+);
 
 // Create donor profile
 router.post(
