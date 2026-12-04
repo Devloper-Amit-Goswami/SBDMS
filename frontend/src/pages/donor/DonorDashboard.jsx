@@ -9,11 +9,10 @@ function DonorDashboard() {
     logout();
     navigate("/login");
   };
-
+ 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="mx-auto max-w-7xl">
-
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div>
@@ -21,9 +20,7 @@ function DonorDashboard() {
               Donor Dashboard
             </h1>
 
-            <p className="mt-2 text-gray-600">
-              Welcome, {user?.name}!
-            </p>
+            <p className="mt-2 text-gray-600">Welcome, {user?.name}!</p>
           </div>
 
           <button
@@ -36,14 +33,19 @@ function DonorDashboard() {
 
         {/* Dashboard Cards */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-
           <div className="rounded-lg bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-700">
-              My Profile
-            </h2>
+            <h2 className="text-lg font-semibold text-gray-700">My Profile</h2>
+
             <p className="mt-2 text-sm text-gray-500">
               View and update your donor information.
             </p>
+
+            <button
+              onClick={() => navigate("/donor/profile")}
+              className="mt-4 rounded-md bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700"
+            >
+              Manage Profile
+            </button>
           </div>
 
           <div className="rounded-lg bg-white p-6 shadow-sm">
@@ -63,9 +65,7 @@ function DonorDashboard() {
               Check your latest notifications.
             </p>
           </div>
-
         </div>
-
       </div>
     </div>
   );

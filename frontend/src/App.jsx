@@ -6,12 +6,15 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import DonorDashboard from "./pages/donor/DonorDashboard";
+import DonorProfile from "./pages/donor/DonorProfile";
+
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public Pages */}
+        {/* Public Routes */}
         <Route
           path="/"
           element={
@@ -39,10 +42,23 @@ function App() {
           }
         />
 
-        {/* Donor Dashboard */}
+        {/* Protected Donor Dashboard */}
         <Route
           path="/donor/dashboard"
-          element={<DonorDashboard />}
+          element={
+            <ProtectedRoute allowedRoles={["DONOR"]}>
+              <DonorDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/donor/profile"
+          element={
+            <ProtectedRoute allowedRoles={["DONOR"]}>
+              <DonorProfile />
+            </ProtectedRoute>
+          }
         />
       </Routes>
     </BrowserRouter>
