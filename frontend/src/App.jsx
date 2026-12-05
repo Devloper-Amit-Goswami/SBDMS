@@ -8,6 +8,7 @@ import Register from "./pages/Register";
 import DonorDashboard from "./pages/donor/DonorDashboard";
 import DonorProfile from "./pages/donor/DonorProfile";
 import NotificationList from "./pages/donor/NotificationList";
+import DonationHistory from "./pages/donor/DonationHistory";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -67,6 +68,15 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["DONOR"]}>
               <NotificationList />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/donor/donations"
+          element={
+            <ProtectedRoute allowedRoles={["DONOR"]}>
+              <DonationHistory />
             </ProtectedRoute>
           }
         />
