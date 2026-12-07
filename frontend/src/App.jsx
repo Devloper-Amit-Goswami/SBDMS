@@ -9,6 +9,14 @@ import DonorDashboard from "./pages/donor/DonorDashboard";
 import DonorProfile from "./pages/donor/DonorProfile";
 import NotificationList from "./pages/donor/NotificationList";
 import DonationHistory from "./pages/donor/DonationHistory";
+import BloodBankProfile from "./pages/bloodBank/BloodBankProfile";
+import BloodBankDashboard from "./pages/bloodBank/BloodBankDashboard";
+import BloodBankRequests from "./pages/bloodBank/BloodBankRequests";
+import HospitalProfile from "./pages/hospital/HospitalProfile";
+import HospitalDashboard from "./pages/hospital/HospitalDashboard";
+import HospitalCreateRequest from "./pages/hospital/HospitalCreateRequest";
+import HospitalMyRequests from "./pages/hospital/HospitalMyRequests";
+import BloodBankInventory from "./pages/bloodBank/BloodBankInventory";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -77,6 +85,78 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["DONOR"]}>
               <DonationHistory />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/profile"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankProfile />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/requests"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankRequests />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hospital/profile"
+          element={
+            <ProtectedRoute allowedRoles={["HOSPITAL"]}>
+              <HospitalProfile />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hospital/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["HOSPITAL"]}>
+              <HospitalDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hospital/create-request"
+          element={
+            <ProtectedRoute allowedRoles={["HOSPITAL"]}>
+              <HospitalCreateRequest />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hospital/requests"
+          element={
+            <ProtectedRoute allowedRoles={["HOSPITAL"]}>
+              <HospitalMyRequests />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/inventory"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankInventory />
             </ProtectedRoute>
           }
         />
