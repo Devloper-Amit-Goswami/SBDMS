@@ -21,6 +21,11 @@ function BloodBankDashboard() {
       description: "Manage available blood stock and reservations.",
       path: "/blood-bank/inventory",
     },
+    {
+      title: "Inventory Transactions",
+      description: "Record adjustments and view transaction history.",
+      path: "/blood-bank/transactions",
+    },
   ];
 
   const handleLogout = () => {
@@ -49,19 +54,14 @@ function BloodBankDashboard() {
           </button>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {dashboardCards.map((card) => (
-            <div
-              key={card.title}
-              className="rounded-xl bg-white p-6 shadow"
-            >
+            <div key={card.title} className="rounded-xl bg-white p-6 shadow">
               <h2 className="mb-3 text-xl font-semibold text-gray-800">
                 {card.title}
               </h2>
 
-              <p className="mb-5 text-gray-600">
-                {card.description}
-              </p>
+              <p className="mb-5 text-gray-600">{card.description}</p>
 
               <button
                 onClick={() => navigate(card.path)}

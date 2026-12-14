@@ -17,6 +17,7 @@ import HospitalDashboard from "./pages/hospital/HospitalDashboard";
 import HospitalCreateRequest from "./pages/hospital/HospitalCreateRequest";
 import HospitalMyRequests from "./pages/hospital/HospitalMyRequests";
 import BloodBankInventory from "./pages/bloodBank/BloodBankInventory";
+import BloodBankTransactions from "./pages/bloodBank/BloodBankTransactions";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -157,6 +158,15 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
               <BloodBankInventory />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/transactions"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankTransactions />
             </ProtectedRoute>
           }
         />
