@@ -73,6 +73,8 @@ const addInventory = async (req, res) => {
 };
 
 // Get blood bank inventory
+
+// Get blood bank inventory and synchronize expired stock
 const getInventory = async (req, res) => {
   try {
     const bloodBank = await BloodBank.findOne({
@@ -85,19 +87,38 @@ const getInventory = async (req, res) => {
       });
     }
 
+    const currentDate = new Date();
+
+    // Mark expired, unreserved inventory as EXPIRED.
+    // Reserved stock is deliberately excluded to protect
+    // existing reservation workflows.
+    await BloodInventory.updateMany(
+      {
+        bloodBankId: bloodBank._id,
+        expiryDate: { $lte: currentDate },
+        status: { $in: ["AVAILABLE", "NEAR_EXPIRY"] },
+        reservedQuantity: 0,
+      },
+      {
+        $set: {
+          status: "EXPIRED",
+        },
+      },
+    );
+
     const inventory = await BloodInventory.find({
       bloodBankId: bloodBank._id,
     }).sort({
       expiryDate: 1,
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       inventory,
     });
   } catch (error) {
     console.error("Get inventory error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error while retrieving blood inventory.",
     });
   }
