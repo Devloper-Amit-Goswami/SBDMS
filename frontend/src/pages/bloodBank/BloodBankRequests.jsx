@@ -1,10 +1,18 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+
 import {
   getBloodBankRequests,
   claimBloodRequest,
 } from "../../services/bloodBankRequestService";
+
+import {
+  reserveBloodRequest,
+  releaseBloodReservation,
+  issueBloodReservation,
+} from "../../services/bloodBankReservationService";
 
 function BloodBankRequests() {
   const navigate = useNavigate();
@@ -14,7 +22,7 @@ function BloodBankRequests() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [claimingId, setClaimingId] = useState(null);
+  const [processingId, setProcessingId] = useState(null);
 
   const fetchRequests = async () => {
     try {
@@ -34,35 +42,52 @@ function BloodBankRequests() {
     fetchRequests();
   }, []);
 
-  const handleClaim = async (requestId) => {
+  const handleAction = async (action, id) => {
     try {
-      setClaimingId(requestId);
+      setProcessingId(id);
       setError("");
       setMessage("");
 
-      const data = await claimBloodRequest(token, requestId);
+      let data;
 
-      setMessage(data.message);
+      if (action === "claim") {
+        data = await claimBloodRequest(token, id);
+      } else if (action === "reserve") {
+        data = await reserveBloodRequest(token, id);
+      } else if (action === "release") {
+        data = await releaseBloodReservation(token, id);
+      } else if (action === "issue") {
+        data = await issueBloodReservation(token, id);
+      }
+
+      setMessage(data.message || "Operation completed successfully.");
       await fetchRequests();
     } catch (err) {
       setError(err.message);
     } finally {
-      setClaimingId(null);
+      setProcessingId(null);
     }
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Loading blood requests...</div>;
+    return (
+      <div className="p-6 text-center">
+        Loading blood requests...
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="mx-auto max-w-6xl">
+
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-red-700">Blood Requests</h1>
+            <h1 className="text-3xl font-bold text-red-700">
+              Blood Requests
+            </h1>
             <p className="mt-2 text-gray-600">
-              View and manage available blood requests.
+              View and manage blood requests and reservations.
             </p>
           </div>
 
@@ -99,9 +124,18 @@ function BloodBankRequests() {
           <div className="grid gap-5 md:grid-cols-2">
             {requests.map((request) => {
               const hospital = request.hospitalId;
+              const reservation = request.reservation;
 
               const isAvailable =
-                !request.bloodBankId && request.status === "SUBMITTED";
+                !request.bloodBankId &&
+                request.status === "SUBMITTED";
+
+              const isAssigned =
+                Boolean(request.bloodBankId);
+
+              const isProcessing =
+                processingId === request._id ||
+                processingId === reservation?._id;
 
               return (
                 <div
@@ -127,11 +161,18 @@ function BloodBankRequests() {
                     </p>
 
                     <p>
-                      <strong>Quantity:</strong> {request.quantity ?? "N/A"}
+                      <strong>Quantity:</strong>{" "}
+                      {request.quantity ?? "N/A"}
                     </p>
 
                     <p>
-                      <strong>Urgency:</strong> {request.urgencyLevel || "N/A"}
+                      <strong>Blood Component:</strong>{" "}
+                      {request.bloodComponent || "N/A"}
+                    </p>
+
+                    <p>
+                      <strong>Urgency:</strong>{" "}
+                      {request.urgencyLevel || "N/A"}
                     </p>
 
                     <p>
@@ -150,19 +191,88 @@ function BloodBankRequests() {
                     </p>
                   </div>
 
-                  {isAvailable ? (
+                  {isAvailable && (
                     <button
-                      onClick={() => handleClaim(request._id)}
-                      disabled={claimingId === request._id}
+                      onClick={() =>
+                        handleAction("claim", request._id)
+                      }
+                      disabled={isProcessing}
                       className="mt-5 w-full rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-50"
                     >
-                      {claimingId === request._id
-                        ? "Claiming..."
-                        : "Claim Request"}
+                      {isProcessing ? "Claiming..." : "Claim Request"}
                     </button>
-                  ) : (
-                    <p className="mt-5 rounded-lg bg-blue-50 p-3 text-center text-sm text-blue-700">
-                      This request is assigned to your blood bank.
+                  )}
+
+                  {isAssigned &&
+                    ["UNDER_REVIEW", "PROCESSING"].includes(
+                      request.status
+                    ) && (
+                      <button
+                        onClick={() =>
+                          handleAction("reserve", request._id)
+                        }
+                        disabled={isProcessing}
+                        className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
+                      >
+                        {isProcessing
+                          ? "Processing..."
+                          : "Reserve Blood"}
+                      </button>
+                    )}
+
+                  {request.status === "MATCHED" &&
+                    reservation && (
+                      <div className="mt-5 space-y-3">
+                        <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+                          <p className="font-semibold">
+                            Reservation Active
+                          </p>
+                          <p>
+                            Reservation ID: {reservation._id}
+                          </p>
+                          <p>
+                            Allocated batches:{" "}
+                            {reservation.allocations?.length || 0}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() =>
+                            handleAction("issue", reservation._id)
+                          }
+                          disabled={isProcessing}
+                          className="w-full rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:opacity-50"
+                        >
+                          {isProcessing
+                            ? "Processing..."
+                            : "Issue Blood"}
+                        </button>
+
+                        <button
+                          onClick={() =>
+                            handleAction("release", reservation._id)
+                          }
+                          disabled={isProcessing}
+                          className="w-full rounded-lg bg-orange-600 px-4 py-2 text-white hover:bg-orange-700 disabled:opacity-50"
+                        >
+                          {isProcessing
+                            ? "Processing..."
+                            : "Release Reservation"}
+                        </button>
+                      </div>
+                    )}
+
+                  {request.status === "MATCHED" &&
+                    !reservation && (
+                      <p className="mt-5 rounded-lg bg-yellow-50 p-3 text-center text-sm text-yellow-700">
+                        Active reservation information is unavailable.
+                        Refresh the page or check the backend response.
+                      </p>
+                    )}
+
+                  {request.status === "FULFILLED" && (
+                    <p className="mt-5 rounded-lg bg-green-50 p-3 text-center text-sm font-medium text-green-700">
+                      Blood request successfully fulfilled.
                     </p>
                   )}
                 </div>

@@ -1,8 +1,9 @@
-
+const BloodReservation = require("../models/BloodReservation");
 const mongoose = require("mongoose");
 const BloodBank = require("../models/BloodBank");
 const BloodRequest = require("../models/BloodRequest");
 
+// Get unassigned requests and requests assigned to this blood bank
 // Get unassigned requests and requests assigned to this blood bank
 const getBloodBankRequests = async (req, res) => {
   try {
@@ -30,7 +31,35 @@ const getBloodBankRequests = async (req, res) => {
       .populate("hospitalId")
       .sort({ createdAt: -1 });
 
-    return res.status(200).json({ requests });
+    // Get active reservations belonging to this blood bank
+    const requestIds = requests.map((request) => request._id);
+
+    const reservations = await BloodReservation.find({
+      bloodRequestId: { $in: requestIds },
+      bloodBankId: bloodBank._id,
+      status: "ACTIVE",
+    }).select("_id bloodRequestId status allocations createdAt");
+
+    // Map reservations to their corresponding requests
+    const reservationMap = new Map();
+
+    reservations.forEach((reservation) => {
+      reservationMap.set(reservation.bloodRequestId.toString(), reservation);
+    });
+
+    // Include reservation information in each request
+    const requestsWithReservations = requests.map((request) => {
+      const requestObject = request.toObject();
+
+      requestObject.reservation =
+        reservationMap.get(request._id.toString()) || null;
+
+      return requestObject;
+    });
+
+    return res.status(200).json({
+      requests: requestsWithReservations,
+    });
   } catch (error) {
     console.error("Get blood-bank requests error:", error.message);
 
@@ -74,13 +103,11 @@ const claimBloodRequest = async (req, res) => {
       {
         returnDocument: "after",
         runValidators: true,
-      }
+      },
     );
 
     if (!bloodRequest) {
-      const existingRequest = await BloodRequest.findById(
-        req.params.id
-      );
+      const existingRequest = await BloodRequest.findById(req.params.id);
 
       if (!existingRequest) {
         return res.status(404).json({
@@ -89,8 +116,7 @@ const claimBloodRequest = async (req, res) => {
       }
 
       return res.status(409).json({
-        message:
-          "This request is already claimed or is no longer available.",
+        message: "This request is already claimed or is no longer available.",
       });
     }
 
