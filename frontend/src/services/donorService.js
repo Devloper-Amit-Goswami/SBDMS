@@ -57,3 +57,45 @@ export const createDonorProfile = async (token, profileData) => {
 
   return data;
 };
+
+// Get blood requests matching the donor
+export const getMatchingBloodRequests = async (token) => {
+  const response = await fetch(`${API_URL}/matching-requests`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch matching blood requests.");
+  }
+
+  return data;
+};
+
+// Respond to a blood request
+export const respondToBloodRequest = async (
+  token,
+  requestId,
+  responseStatus,
+) => {
+  const response = await fetch(`${API_URL}/requests/${requestId}/respond`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ responseStatus }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to submit your response.");
+  }
+
+  return data;
+};
