@@ -21,6 +21,11 @@ function HospitalDashboard() {
       description: "View and track your submitted requests.",
       path: "/hospital/requests",
     },
+    {
+      title: "Notifications",
+      description: "View donor responses and important blood request updates.",
+      path: "/hospital/notifications",
+    },
   ];
 
   const handleLogout = () => {
@@ -31,7 +36,6 @@ function HospitalDashboard() {
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="mx-auto max-w-6xl">
-
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-red-700">
@@ -53,17 +57,12 @@ function HospitalDashboard() {
 
         <div className="grid gap-6 md:grid-cols-3">
           {dashboardCards.map((card) => (
-            <div
-              key={card.title}
-              className="rounded-xl bg-white p-6 shadow"
-            >
+            <div key={card.title} className="rounded-xl bg-white p-6 shadow">
               <h2 className="mb-3 text-xl font-semibold text-gray-800">
                 {card.title}
               </h2>
 
-              <p className="mb-5 text-gray-600">
-                {card.description}
-              </p>
+              <p className="mb-5 text-gray-600">{card.description}</p>
 
               <button
                 onClick={() => navigate(card.path)}
@@ -74,7 +73,6 @@ function HospitalDashboard() {
             </div>
           ))}
         </div>
-
       </div>
     </div>
   );
