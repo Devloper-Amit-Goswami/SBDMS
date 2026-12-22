@@ -12,16 +12,24 @@ const inventoryRoutes = require("./routes/inventoryRoutes");
 const inventoryTransactionRoutes = require("./routes/inventoryTransactionRoutes");
 const donationRoutes = require("./routes/donationRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 dotenv.config();
 
 const app = express();
 
-// Connect to MongoDB
-connectDB();
-
 // Middleware
-app.use(cors());
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
 app.use(express.json());
 
 // Basic route
@@ -41,10 +49,22 @@ app.use("/api/inventory", inventoryRoutes);
 app.use("/api/inventory-transactions", inventoryTransactionRoutes);
 app.use("/api/donations", donationRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`SBDMS server running on port ${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log(`SBDMS server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start SBDMS server:", error);
+    process.exit(1);
+  }
+};
+
+startServer();

@@ -1,3 +1,4 @@
+
 const BloodBank = require("../models/BloodBank");
 
 // Create blood bank profile
@@ -8,6 +9,7 @@ const createBloodBankProfile = async (req, res) => {
       phone,
       address,
       location,
+      registrationNumber,
     } = req.body;
 
     if (!bloodBankName) {
@@ -32,10 +34,13 @@ const createBloodBankProfile = async (req, res) => {
       phone,
       address,
       location,
+      registrationNumber,
+      verificationStatus: "PENDING",
     });
 
     res.status(201).json({
-      message: "Blood bank profile created successfully.",
+      message:
+        "Blood bank profile created. Verification is pending.",
       bloodBank,
     });
   } catch (error) {
@@ -50,6 +55,7 @@ const createBloodBankProfile = async (req, res) => {
     });
   }
 };
+
 
 // Get logged-in blood bank profile
 const getBloodBankProfile = async (req, res) => {
@@ -83,6 +89,7 @@ const getBloodBankProfile = async (req, res) => {
   }
 };
 
+
 // Update logged-in blood bank profile
 const updateBloodBankProfile = async (req, res) => {
   try {
@@ -91,6 +98,7 @@ const updateBloodBankProfile = async (req, res) => {
       "phone",
       "address",
       "location",
+      "registrationNumber",
     ];
 
     const updates = {};
@@ -101,27 +109,60 @@ const updateBloodBankProfile = async (req, res) => {
       }
     });
 
-    const bloodBank =
-      await BloodBank.findOneAndUpdate(
-        {
-          userId: req.user.userId,
-        },
-        updates,
-        {
-          new: true,
-          runValidators: true,
-        }
-      );
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        message: "No permitted fields provided for update.",
+      });
+    }
 
-    if (!bloodBank) {
+    const existingBloodBank = await BloodBank.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!existingBloodBank) {
       return res.status(404).json({
         message: "Blood bank profile not found.",
       });
     }
 
+    // Changes to identity or registration details
+    // require Admin to review the blood bank again.
+    const verificationFields = [
+      "bloodBankName",
+      "address",
+      "registrationNumber",
+    ];
+
+    const requiresReview = verificationFields.some(
+      (field) =>
+        updates[field] !== undefined &&
+        updates[field] !== existingBloodBank[field]
+    );
+
+    if (requiresReview) {
+      updates.verificationStatus = "PENDING";
+      updates.verificationRemarks = "";
+      updates.verifiedAt = null;
+      updates.verifiedBy = null;
+    }
+
+    const bloodBank = await BloodBank.findOneAndUpdate(
+      {
+        userId: req.user.userId,
+      },
+      {
+        $set: updates,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
     res.status(200).json({
-      message:
-        "Blood bank profile updated successfully.",
+      message: requiresReview
+        ? "Blood bank profile updated. Verification is pending Admin review."
+        : "Blood bank profile updated successfully.",
       bloodBank,
     });
   } catch (error) {
@@ -136,6 +177,7 @@ const updateBloodBankProfile = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   createBloodBankProfile,

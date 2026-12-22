@@ -3,6 +3,33 @@ const BloodInventory = require("../models/BloodInventory");
 const BloodBank = require("../models/BloodBank");
 const InventoryTransaction = require("../models/InventoryTransaction");
 
+const getApprovedBloodBank = async (userId) => {
+  const bloodBank = await BloodBank.findOne({ userId });
+
+  if (!bloodBank) {
+    return {
+      bloodBank: null,
+      error: "Blood bank profile not found.",
+      status: 404,
+    };
+  }
+
+  if (bloodBank.verificationStatus !== "APPROVED") {
+    return {
+      bloodBank: null,
+      error:
+        "Your blood bank account is not approved yet. Please wait for administrator verification.",
+      status: 403,
+    };
+  }
+
+  return {
+    bloodBank,
+    error: null,
+    status: 200,
+  };
+};
+
 // Add blood inventory
 const addInventory = async (req, res) => {
   try {
@@ -40,15 +67,15 @@ const addInventory = async (req, res) => {
       });
     }
 
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     const inventory = await BloodInventory.create({
       bloodBankId: bloodBank._id,
@@ -77,15 +104,15 @@ const addInventory = async (req, res) => {
 // Get blood bank inventory and synchronize expired stock
 const getInventory = async (req, res) => {
   try {
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     const currentDate = new Date();
 
@@ -128,15 +155,15 @@ const getInventory = async (req, res) => {
 // Update inventory metadata without bypassing stock workflows
 const updateInventory = async (req, res) => {
   try {
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     const forbiddenFields = ["quantity", "status", "bloodBankId"];
 
@@ -252,15 +279,15 @@ const updateInventory = async (req, res) => {
 // Delete inventory only when it has no linked history
 const deleteInventory = async (req, res) => {
   try {
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({

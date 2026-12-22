@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const bloodBankSchema = new mongoose.Schema(
@@ -30,10 +31,40 @@ const bloodBankSchema = new mongoose.Schema(
         type: String,
         enum: ["Point"],
       },
-
       coordinates: {
         type: [Number],
       },
+    },
+
+    // Blood bank registration details
+    registrationNumber: {
+      type: String,
+      trim: true,
+    },
+
+    // Admin-controlled verification
+    verificationStatus: {
+      type: String,
+      enum: ["PENDING", "APPROVED", "REJECTED"],
+      default: "PENDING",
+      required: true,
+    },
+
+    verificationRemarks: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    verifiedAt: {
+      type: Date,
+      default: null,
+    },
+
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
   },
   {
@@ -41,6 +72,7 @@ const bloodBankSchema = new mongoose.Schema(
   }
 );
 
+// Geospatial index
 bloodBankSchema.index({
   location: "2dsphere",
 });

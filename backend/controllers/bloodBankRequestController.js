@@ -3,19 +3,46 @@ const mongoose = require("mongoose");
 const BloodBank = require("../models/BloodBank");
 const BloodRequest = require("../models/BloodRequest");
 
-// Get unassigned requests and requests assigned to this blood bank
+// Check whether blood bank is approved
+const getApprovedBloodBank = async (userId) => {
+  const bloodBank = await BloodBank.findOne({ userId });
+
+  if (!bloodBank) {
+    return {
+      bloodBank: null,
+      error: "Blood bank profile not found.",
+      status: 404,
+    };
+  }
+
+  if (bloodBank.verificationStatus !== "APPROVED") {
+    return {
+      bloodBank: null,
+      error:
+        "Your blood bank account is not approved yet. Please wait for administrator verification.",
+      status: 403,
+    };
+  }
+
+  return {
+    bloodBank,
+    error: null,
+    status: 200,
+  };
+};
+
 // Get unassigned requests and requests assigned to this blood bank
 const getBloodBankRequests = async (req, res) => {
   try {
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     const requests = await BloodRequest.find({
       $or: [
@@ -78,15 +105,15 @@ const claimBloodRequest = async (req, res) => {
       });
     }
 
-    const bloodBank = await BloodBank.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedBloodBank(req.user.userId);
 
-    if (!bloodBank) {
-      return res.status(404).json({
-        message: "Blood bank profile not found.",
+    if (!result.bloodBank) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const bloodBank = result.bloodBank;
 
     const bloodRequest = await BloodRequest.findOneAndUpdate(
       {

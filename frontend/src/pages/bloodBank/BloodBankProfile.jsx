@@ -19,8 +19,14 @@ function BloodBankProfile() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [verification, setVerification] = useState({
+    status: "PENDING",
+    remarks: "",
+  });
+
   const [formData, setFormData] = useState({
     bloodBankName: "",
+    registrationNumber: "",
     phone: "",
     address: "",
     longitude: "",
@@ -37,10 +43,16 @@ function BloodBankProfile() {
 
         setFormData({
           bloodBankName: profile.bloodBankName || "",
+          registrationNumber: profile.registrationNumber || "",
           phone: profile.phone || "",
           address: profile.address || "",
           longitude: profile.location?.coordinates?.[0] ?? "",
           latitude: profile.location?.coordinates?.[1] ?? "",
+        });
+
+        setVerification({
+          status: profile.verificationStatus || "PENDING",
+          remarks: profile.verificationRemarks || "",
         });
       } catch (err) {
         if (err.message !== "Blood bank profile not found.") {
@@ -73,6 +85,7 @@ function BloodBankProfile() {
 
       const profileData = {
         bloodBankName: formData.bloodBankName.trim(),
+        registrationNumber: formData.registrationNumber.trim(),
         phone: formData.phone.trim(),
         address: formData.address.trim(),
       };
@@ -100,11 +113,23 @@ function BloodBankProfile() {
       }
 
       setSuccess(data.message || "Profile saved successfully.");
+
+      // Profile changes require fresh admin verification.
+      setVerification({
+        status: "PENDING",
+        remarks: "",
+      });
     } catch (err) {
       setError(err.message);
     } finally {
       setSaving(false);
     }
+  };
+
+  const statusColor = {
+    PENDING: "bg-yellow-100 text-yellow-800",
+    APPROVED: "bg-green-100 text-green-800",
+    REJECTED: "bg-red-100 text-red-800",
   };
 
   if (loading) {
@@ -144,6 +169,39 @@ function BloodBankProfile() {
           </p>
         )}
 
+        {profileExists && (
+          <div className="mb-6 rounded-md border border-gray-200 p-4">
+            <h2 className="mb-3 font-semibold text-gray-800">
+              Verification Information
+            </h2>
+
+            <p className="mb-2 text-gray-700">
+              Status:{" "}
+              <span
+                className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                  statusColor[verification.status] ||
+                  statusColor.PENDING
+                }`}
+              >
+                {verification.status}
+              </span>
+            </p>
+
+            {verification.remarks && (
+              <p className="mt-3 text-sm text-gray-700">
+                <strong>Admin Remarks:</strong>{" "}
+                {verification.remarks}
+              </p>
+            )}
+
+            {verification.status === "PENDING" && (
+              <p className="mt-3 text-sm text-gray-500">
+                Your profile is awaiting administrator verification.
+              </p>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-5">
 
           <div>
@@ -159,6 +217,22 @@ function BloodBankProfile() {
               required
               className="w-full rounded-md border border-gray-300 p-3"
               placeholder="Enter blood bank name"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block font-medium text-gray-700">
+              Registration Number *
+            </label>
+
+            <input
+              type="text"
+              name="registrationNumber"
+              value={formData.registrationNumber}
+              onChange={handleChange}
+              required
+              className="w-full rounded-md border border-gray-300 p-3"
+              placeholder="Enter official registration number"
             />
           </div>
 

@@ -1,6 +1,34 @@
 const BloodRequest = require("../models/BloodRequest");
 const Hospital = require("../models/Hospital");
 
+// Check whether hospital is approved
+const getApprovedHospital = async (userId) => {
+  const hospital = await Hospital.findOne({ userId });
+
+  if (!hospital) {
+    return {
+      hospital: null,
+      error: "Hospital profile not found.",
+      status: 404,
+    };
+  }
+
+  if (hospital.verificationStatus !== "APPROVED") {
+    return {
+      hospital: null,
+      error:
+        "Your hospital account is not approved yet. Please wait for administrator verification.",
+      status: 403,
+    };
+  }
+
+  return {
+    hospital,
+    error: null,
+    status: 200,
+  };
+};
+
 // Create blood request
 const createBloodRequest = async (req, res) => {
   try {
@@ -15,12 +43,7 @@ const createBloodRequest = async (req, res) => {
     } = req.body;
 
     // Validate required fields
-    if (
-      !bloodGroup ||
-      !bloodComponent ||
-      !quantity ||
-      !requiredDate
-    ) {
+    if (!bloodGroup || !bloodComponent || !quantity || !requiredDate) {
       return res.status(400).json({
         message:
           "Blood group, blood component, quantity and required date are required.",
@@ -28,25 +51,24 @@ const createBloodRequest = async (req, res) => {
     }
 
     // Validate emergency request
-if (urgencyLevel === "EMERGENCY") {
-  if (!reason || !location) {
-    return res.status(400).json({
-      message:
-        "Emergency requests require a reason and location.",
-    });
-  }
-}
+    if (urgencyLevel === "EMERGENCY") {
+      if (!reason || !location) {
+        return res.status(400).json({
+          message: "Emergency requests require a reason and location.",
+        });
+      }
+    }
 
     // Find hospital profile belonging to logged-in user
-    const hospital = await Hospital.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedHospital(req.user.userId);
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
+    if (!result.hospital) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const hospital = result.hospital;
 
     // Create request
     const bloodRequest = await BloodRequest.create({
@@ -65,14 +87,10 @@ if (urgencyLevel === "EMERGENCY") {
       bloodRequest,
     });
   } catch (error) {
-    console.error(
-      "Create blood request error:",
-      error.message
-    );
+    console.error("Create blood request error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while creating blood request.",
+      message: "Server error while creating blood request.",
     });
   }
 };
@@ -103,15 +121,15 @@ const createEmergencyBloodRequest = async (req, res) => {
       });
     }
 
-    const hospital = await Hospital.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedHospital(req.user.userId);
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
+    if (!result.hospital) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const hospital = result.hospital;
 
     const bloodRequest = await BloodRequest.create({
       hospitalId: hospital._id,
@@ -126,19 +144,14 @@ const createEmergencyBloodRequest = async (req, res) => {
     });
 
     res.status(201).json({
-      message:
-        "Emergency blood request created successfully.",
+      message: "Emergency blood request created successfully.",
       bloodRequest,
     });
   } catch (error) {
-    console.error(
-      "Create emergency blood request error:",
-      error.message
-    );
+    console.error("Create emergency blood request error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while creating emergency blood request.",
+      message: "Server error while creating emergency blood request.",
     });
   }
 };
@@ -146,15 +159,15 @@ const createEmergencyBloodRequest = async (req, res) => {
 // Get requests created by logged-in hospital
 const getHospitalBloodRequests = async (req, res) => {
   try {
-    const hospital = await Hospital.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedHospital(req.user.userId);
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
+    if (!result.hospital) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const hospital = result.hospital;
 
     const requests = await BloodRequest.find({
       hospitalId: hospital._id,
@@ -166,31 +179,26 @@ const getHospitalBloodRequests = async (req, res) => {
       requests,
     });
   } catch (error) {
-    console.error(
-      "Get blood requests error:",
-      error.message
-    );
+    console.error("Get blood requests error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving blood requests.",
+      message: "Server error while retrieving blood requests.",
     });
   }
 };
 
-
 // Get single blood request
 const getBloodRequestById = async (req, res) => {
   try {
-    const hospital = await Hospital.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedHospital(req.user.userId);
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
+    if (!result.hospital) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const hospital = result.hospital;
 
     const bloodRequest = await BloodRequest.findOne({
       _id: req.params.id,
@@ -207,32 +215,27 @@ const getBloodRequestById = async (req, res) => {
       bloodRequest,
     });
   } catch (error) {
-    console.error(
-      "Get blood request error:",
-      error.message
-    );
+    console.error("Get blood request error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving blood request.",
+      message: "Server error while retrieving blood request.",
     });
   }
 };
-
 
 // Update blood request
 // Update a blood request while it is still submitted
 const updateBloodRequest = async (req, res) => {
   try {
-    const hospital = await Hospital.findOne({
-      userId: req.user.userId,
-    });
+    const result = await getApprovedHospital(req.user.userId);
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
+    if (!result.hospital) {
+      return res.status(result.status).json({
+        message: result.error,
       });
     }
+
+    const hospital = result.hospital;
 
     // Prevent hospitals from controlling request status
     if (req.body.status !== undefined) {
@@ -282,13 +285,9 @@ const updateBloodRequest = async (req, res) => {
     if (updates.quantity !== undefined) {
       const quantity = Number(updates.quantity);
 
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1
-      ) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
         return res.status(400).json({
-          message:
-            "Quantity must be a positive whole number.",
+          message: "Quantity must be a positive whole number.",
         });
       }
 
@@ -336,9 +335,7 @@ const updateBloodRequest = async (req, res) => {
 
     if (resultingUrgency === "EMERGENCY") {
       const resultingReason =
-        updates.reason !== undefined
-          ? updates.reason
-          : existingRequest.reason;
+        updates.reason !== undefined ? updates.reason : existingRequest.reason;
 
       const resultingLocation =
         updates.location !== undefined
@@ -354,34 +351,31 @@ const updateBloodRequest = async (req, res) => {
         resultingLocation.coordinates.length !== 2
       ) {
         return res.status(400).json({
-          message:
-            "Emergency requests require a reason and valid location.",
+          message: "Emergency requests require a reason and valid location.",
         });
       }
     }
 
     // Update only if the request is still SUBMITTED.
     // This also guards against a concurrent workflow change.
-    const bloodRequest =
-      await BloodRequest.findOneAndUpdate(
-        {
-          _id: req.params.id,
-          hospitalId: hospital._id,
-          status: "SUBMITTED",
-        },
-        {
-          $set: updates,
-        },
-        {
-          returnDocument: "after",
-          runValidators: true,
-        }
-      );
+    const bloodRequest = await BloodRequest.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        hospitalId: hospital._id,
+        status: "SUBMITTED",
+      },
+      {
+        $set: updates,
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      },
+    );
 
     if (!bloodRequest) {
       return res.status(409).json({
-        message:
-          "The request is no longer submitted and cannot be edited.",
+        message: "The request is no longer submitted and cannot be edited.",
       });
     }
 
@@ -390,10 +384,7 @@ const updateBloodRequest = async (req, res) => {
       bloodRequest,
     });
   } catch (error) {
-    console.error(
-      "Update blood request error:",
-      error.message
-    );
+    console.error("Update blood request error:", error.message);
 
     if (
       error.name === "ValidationError" ||
@@ -406,8 +397,7 @@ const updateBloodRequest = async (req, res) => {
     }
 
     return res.status(500).json({
-      message:
-        "Server error while updating blood request.",
+      message: "Server error while updating blood request.",
     });
   }
 };

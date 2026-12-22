@@ -1,3 +1,4 @@
+
 const Hospital = require("../models/Hospital");
 
 // Create hospital profile
@@ -8,6 +9,8 @@ const createHospitalProfile = async (req, res) => {
       phone,
       address,
       location,
+      nhfrCode,
+      registrationNumber,
     } = req.body;
 
     if (!hospitalName) {
@@ -32,10 +35,14 @@ const createHospitalProfile = async (req, res) => {
       phone,
       address,
       location,
+      nhfrCode,
+      registrationNumber,
+      verificationStatus: "PENDING",
     });
 
     res.status(201).json({
-      message: "Hospital profile created successfully.",
+      message:
+        "Hospital profile created. Verification is pending.",
       hospital,
     });
   } catch (error) {
@@ -45,7 +52,8 @@ const createHospitalProfile = async (req, res) => {
     );
 
     res.status(500).json({
-      message: "Server error while creating hospital profile.",
+      message:
+        "Server error while creating hospital profile.",
     });
   }
 };
@@ -77,7 +85,8 @@ const getHospitalProfile = async (req, res) => {
     );
 
     res.status(500).json({
-      message: "Server error while retrieving hospital profile.",
+      message:
+        "Server error while retrieving hospital profile.",
     });
   }
 };
@@ -91,6 +100,8 @@ const updateHospitalProfile = async (req, res) => {
       "phone",
       "address",
       "location",
+      "nhfrCode",
+      "registrationNumber",
     ];
 
     const updates = {};
@@ -101,25 +112,61 @@ const updateHospitalProfile = async (req, res) => {
       }
     });
 
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        message: "No permitted fields provided for update.",
+      });
+    }
+
+    const existingHospital = await Hospital.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!existingHospital) {
+      return res.status(404).json({
+        message: "Hospital profile not found.",
+      });
+    }
+
+    // Changes to identity or registration details
+    // require Admin to review the hospital again.
+    const verificationFields = [
+      "hospitalName",
+      "address",
+      "nhfrCode",
+      "registrationNumber",
+    ];
+
+    const requiresReview = verificationFields.some(
+      (field) =>
+        updates[field] !== undefined &&
+        updates[field] !== existingHospital[field]
+    );
+
+    if (requiresReview) {
+      updates.verificationStatus = "PENDING";
+      updates.verificationRemarks = "";
+      updates.verifiedAt = null;
+      updates.verifiedBy = null;
+    }
+
     const hospital = await Hospital.findOneAndUpdate(
       {
         userId: req.user.userId,
       },
-      updates,
+      {
+        $set: updates,
+      },
       {
         new: true,
         runValidators: true,
       }
     );
 
-    if (!hospital) {
-      return res.status(404).json({
-        message: "Hospital profile not found.",
-      });
-    }
-
     res.status(200).json({
-      message: "Hospital profile updated successfully.",
+      message: requiresReview
+        ? "Hospital profile updated. Verification is pending Admin review."
+        : "Hospital profile updated successfully.",
       hospital,
     });
   } catch (error) {
@@ -129,7 +176,8 @@ const updateHospitalProfile = async (req, res) => {
     );
 
     res.status(500).json({
-      message: "Server error while updating hospital profile.",
+      message:
+        "Server error while updating hospital profile.",
     });
   }
 };

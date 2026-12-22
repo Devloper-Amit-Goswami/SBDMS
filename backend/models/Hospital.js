@@ -30,10 +30,45 @@ const hospitalSchema = new mongoose.Schema(
         type: String,
         enum: ["Point"],
       },
-
       coordinates: {
         type: [Number],
       },
+    },
+
+    // Hospital registration details
+    nhfrCode: {
+      type: String,
+      trim: true,
+    },
+
+    registrationNumber: {
+      type: String,
+      trim: true,
+    },
+
+    // Admin-controlled verification
+    verificationStatus: {
+      type: String,
+      enum: ["PENDING", "APPROVED", "REJECTED"],
+      default: "PENDING",
+      required: true,
+    },
+
+    verificationRemarks: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    verifiedAt: {
+      type: Date,
+      default: null,
+    },
+
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
   },
   {
