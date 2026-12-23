@@ -1,9 +1,10 @@
+import API_URL from "./apiConfig";
 
-const API_URL = "http://localhost:5000/api/inventory-transactions";
+const TRANSACTION_URL = `${API_URL}/inventory-transactions`;
 
 // Get all inventory transactions
 export const getInventoryTransactions = async (token) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(TRANSACTION_URL, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -25,7 +26,7 @@ export const createInventoryTransaction = async (
   token,
   transactionData
 ) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(TRANSACTION_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -51,7 +52,7 @@ export const getInventoryTransactionsByInventory = async (
   inventoryId
 ) => {
   const response = await fetch(
-    `${API_URL}/inventory/${inventoryId}`,
+    `${TRANSACTION_URL}/inventory/${inventoryId}`,
     {
       headers: {
         Authorization: `Bearer ${token}`,

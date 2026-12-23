@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const Donor = require("../models/Donor");
@@ -13,18 +12,11 @@ const calculateDistance = (coordinates1, coordinates2) => {
   const [longitude1, latitude1] = coordinates1;
   const [longitude2, latitude2] = coordinates2;
 
-  const toRadians = (degrees) =>
-    (degrees * Math.PI) / 180;
-
+  const toRadians = (degrees) => (degrees * Math.PI) / 180;
   const earthRadius = 6371000;
 
-  const latitudeDifference = toRadians(
-    latitude2 - latitude1
-  );
-
-  const longitudeDifference = toRadians(
-    longitude2 - longitude1
-  );
+  const latitudeDifference = toRadians(latitude2 - latitude1);
+  const longitudeDifference = toRadians(longitude2 - longitude1);
 
   const a =
     Math.sin(latitudeDifference / 2) ** 2 +
@@ -32,14 +24,7 @@ const calculateDistance = (coordinates1, coordinates2) => {
       Math.cos(toRadians(latitude2)) *
       Math.sin(longitudeDifference / 2) ** 2;
 
-  return (
-    2 *
-    earthRadius *
-    Math.atan2(
-      Math.sqrt(a),
-      Math.sqrt(1 - a)
-    )
-  );
+  return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
 // Get matching blood requests for logged-in donor
@@ -61,13 +46,17 @@ const getMatchingBloodRequests = async (req, res) => {
       });
     }
 
+    // Include requests required today or later
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
     const requests = await BloodRequest.find({
       bloodGroup: donor.bloodGroup,
       status: {
         $in: ["SUBMITTED", "UNDER_REVIEW", "PROCESSING"],
       },
       requiredDate: {
-        $gte: new Date(),
+        $gte: today,
       },
     })
       .populate("hospitalId", "hospitalName address location")
@@ -86,14 +75,12 @@ const getMatchingBloodRequests = async (req, res) => {
       ])
     );
 
-    const donorCoordinates =
-      donor.location?.coordinates;
+    const donorCoordinates = donor.location?.coordinates;
 
     const matchingRequests = requests.map((request) => {
       let distanceInMeters = null;
 
-      const requestCoordinates =
-        request.location?.coordinates;
+      const requestCoordinates = request.location?.coordinates;
 
       if (
         Array.isArray(donorCoordinates) &&
@@ -110,8 +97,7 @@ const getMatchingBloodRequests = async (req, res) => {
       return {
         ...request.toObject(),
         distanceInMeters,
-        donorResponse:
-          responseMap.get(request._id.toString()) || null,
+        donorResponse: responseMap.get(request._id.toString()) || null,
       };
     });
 
@@ -124,31 +110,21 @@ const getMatchingBloodRequests = async (req, res) => {
       };
 
       const urgencyDifference =
-        urgencyOrder[b.urgencyLevel] -
-        urgencyOrder[a.urgencyLevel];
+        urgencyOrder[b.urgencyLevel] - urgencyOrder[a.urgencyLevel];
 
       if (urgencyDifference !== 0) {
         return urgencyDifference;
       }
 
-      if (
-        a.distanceInMeters === null &&
-        b.distanceInMeters !== null
-      ) {
+      if (a.distanceInMeters === null && b.distanceInMeters !== null) {
         return 1;
       }
 
-      if (
-        b.distanceInMeters === null &&
-        a.distanceInMeters !== null
-      ) {
+      if (b.distanceInMeters === null && a.distanceInMeters !== null) {
         return -1;
       }
 
-      if (
-        a.distanceInMeters !== null &&
-        b.distanceInMeters !== null
-      ) {
+      if (a.distanceInMeters !== null && b.distanceInMeters !== null) {
         return a.distanceInMeters - b.distanceInMeters;
       }
 
@@ -160,10 +136,7 @@ const getMatchingBloodRequests = async (req, res) => {
       requests: matchingRequests,
     });
   } catch (error) {
-    console.error(
-      "Get matching blood requests error:",
-      error.message
-    );
+    console.error("Get matching blood requests error:", error.message);
 
     return res.status(500).json({
       message: "Server error while finding matching requests.",
@@ -183,9 +156,7 @@ const respondToBloodRequest = async (req, res) => {
       });
     }
 
-    if (
-      !["INTERESTED", "DECLINED"].includes(responseStatus)
-    ) {
+    if (!["INTERESTED", "DECLINED"].includes(responseStatus)) {
       return res.status(400).json({
         message: "Response must be INTERESTED or DECLINED.",
       });
@@ -207,6 +178,10 @@ const respondToBloodRequest = async (req, res) => {
       });
     }
 
+    // Use the same date rule as the matching query
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
     const bloodRequest = await BloodRequest.findOne({
       _id: requestId,
       bloodGroup: donor.bloodGroup,
@@ -214,7 +189,7 @@ const respondToBloodRequest = async (req, res) => {
         $in: ["SUBMITTED", "UNDER_REVIEW", "PROCESSING"],
       },
       requiredDate: {
-        $gte: new Date(),
+        $gte: today,
       },
     });
 
@@ -224,9 +199,7 @@ const respondToBloodRequest = async (req, res) => {
       });
     }
 
-    const hospital = await Hospital.findById(
-      bloodRequest.hospitalId
-    );
+    const hospital = await Hospital.findById(bloodRequest.hospitalId);
 
     if (!hospital) {
       return res.status(404).json({
@@ -252,9 +225,7 @@ const respondToBloodRequest = async (req, res) => {
       responseStatus,
     });
 
-    const donorUser = await User.findById(
-      req.user.userId
-    ).select("name");
+    const donorUser = await User.findById(req.user.userId).select("name");
 
     await Notification.create({
       recipientId: hospital.userId,
@@ -272,10 +243,7 @@ const respondToBloodRequest = async (req, res) => {
       response,
     });
   } catch (error) {
-    console.error(
-      "Respond to blood request error:",
-      error.message
-    );
+    console.error("Respond to blood request error:", error.message);
 
     if (error.code === 11000) {
       return res.status(409).json({

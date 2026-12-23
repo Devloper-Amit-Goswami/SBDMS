@@ -1,8 +1,10 @@
-const API_URL = "http://localhost:5000/api/donors";
+import API_URL from "./apiConfig";
+
+const DONOR_URL = `${API_URL}/donors`;
 
 // Get donor profile
 export const getDonorProfile = async (token) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${DONOR_URL}/profile`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -20,7 +22,7 @@ export const getDonorProfile = async (token) => {
 
 // Update donor profile
 export const updateDonorProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${DONOR_URL}/profile`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -40,7 +42,7 @@ export const updateDonorProfile = async (token, profileData) => {
 
 // Create donor profile
 export const createDonorProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${DONOR_URL}/profile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -60,7 +62,7 @@ export const createDonorProfile = async (token, profileData) => {
 
 // Get blood requests matching the donor
 export const getMatchingBloodRequests = async (token) => {
-  const response = await fetch(`${API_URL}/matching-requests`, {
+  const response = await fetch(`${DONOR_URL}/matching-requests`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -80,9 +82,9 @@ export const getMatchingBloodRequests = async (token) => {
 export const respondToBloodRequest = async (
   token,
   requestId,
-  responseStatus,
+  responseStatus
 ) => {
-  const response = await fetch(`${API_URL}/requests/${requestId}/respond`, {
+  const response = await fetch(`${DONOR_URL}/requests/${requestId}/respond`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

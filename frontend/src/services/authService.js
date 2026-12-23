@@ -1,5 +1,4 @@
-
-const API_URL = "http://localhost:5000/api";
+import API_URL from "./apiConfig";
 
 export const registerUser = async (name, email, password) => {
   const response = await fetch(`${API_URL}/auth/register`, {

@@ -1,9 +1,10 @@
+import API_URL from "./apiConfig";
 
-const API_URL = "http://localhost:5000/api/donations";
+const DONATION_URL = `${API_URL}/donations`;
 
 // Get donation history of the logged-in donor
 export const getMyDonationHistory = async (token) => {
-  const response = await fetch(`${API_URL}/my-history`, {
+  const response = await fetch(`${DONATION_URL}/my-history`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

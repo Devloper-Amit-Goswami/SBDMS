@@ -1,9 +1,10 @@
+import API_URL from "./apiConfig";
 
-const API_URL = "http://localhost:5000/api/inventory";
+const INVENTORY_URL = `${API_URL}/inventory`;
 
 // Get blood bank inventory
 export const getInventory = async (token) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(INVENTORY_URL, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -22,7 +23,7 @@ export const getInventory = async (token) => {
 
 // Add blood inventory
 export const addInventory = async (token, inventoryData) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(INVENTORY_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -48,7 +49,7 @@ export const updateInventory = async (
   inventoryId,
   inventoryData
 ) => {
-  const response = await fetch(`${API_URL}/${inventoryId}`, {
+  const response = await fetch(`${INVENTORY_URL}/${inventoryId}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -70,7 +71,7 @@ export const updateInventory = async (
 
 // Delete inventory
 export const deleteInventory = async (token, inventoryId) => {
-  const response = await fetch(`${API_URL}/${inventoryId}`, {
+  const response = await fetch(`${INVENTORY_URL}/${inventoryId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,

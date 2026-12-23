@@ -1,8 +1,10 @@
-const API_URL = "http://localhost:5000/api/notifications";
+import API_URL from "./apiConfig";
+
+const NOTIFICATION_URL = `${API_URL}/notifications`;
 
 // Get all notifications
 export const getNotifications = async (token) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(NOTIFICATION_URL, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -19,7 +21,7 @@ export const getNotifications = async (token) => {
 
 // Mark one notification as read
 export const markNotificationAsRead = async (token, id) => {
-  const response = await fetch(`${API_URL}/${id}/read`, {
+  const response = await fetch(`${NOTIFICATION_URL}/${id}/read`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -37,7 +39,7 @@ export const markNotificationAsRead = async (token, id) => {
 
 // Mark all notifications as read
 export const markAllNotificationsAsRead = async (token) => {
-  const response = await fetch(`${API_URL}/read-all`, {
+  const response = await fetch(`${NOTIFICATION_URL}/read-all`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${token}`,

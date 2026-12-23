@@ -1,8 +1,10 @@
-const API_URL = "http://localhost:5000/api/blood-requests";
+import API_URL from "./apiConfig";
+
+const BLOOD_REQUEST_URL = `${API_URL}/blood-requests`;
 
 // Create normal blood request
 export const createBloodRequest = async (token, requestData) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(BLOOD_REQUEST_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -22,7 +24,7 @@ export const createBloodRequest = async (token, requestData) => {
 
 // Create emergency blood request
 export const createEmergencyBloodRequest = async (token, requestData) => {
-  const response = await fetch(`${API_URL}/emergency`, {
+  const response = await fetch(`${BLOOD_REQUEST_URL}/emergency`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -42,7 +44,7 @@ export const createEmergencyBloodRequest = async (token, requestData) => {
 
 // Get all requests of logged-in hospital
 export const getHospitalBloodRequests = async (token) => {
-  const response = await fetch(API_URL, {
+  const response = await fetch(BLOOD_REQUEST_URL, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -59,7 +61,7 @@ export const getHospitalBloodRequests = async (token) => {
 
 // Get individual request
 export const getBloodRequestById = async (token, requestId) => {
-  const response = await fetch(`${API_URL}/${requestId}`, {
+  const response = await fetch(`${BLOOD_REQUEST_URL}/${requestId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -76,7 +78,7 @@ export const getBloodRequestById = async (token, requestId) => {
 
 // Update submitted request
 export const updateBloodRequest = async (token, requestId, requestData) => {
-  const response = await fetch(`${API_URL}/${requestId}`, {
+  const response = await fetch(`${BLOOD_REQUEST_URL}/${requestId}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",

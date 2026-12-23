@@ -1,7 +1,9 @@
-const API_URL = "http://localhost:5000/api/blood-banks";
+import API_URL from "./apiConfig";
+
+const BLOOD_BANK_URL = `${API_URL}/blood-banks`;
 
 export const getBloodBankRequests = async (token) => {
-  const response = await fetch(`${API_URL}/requests`, {
+  const response = await fetch(`${BLOOD_BANK_URL}/requests`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -20,7 +22,7 @@ export const getBloodBankRequests = async (token) => {
 
 export const claimBloodRequest = async (token, requestId) => {
   const response = await fetch(
-    `${API_URL}/requests/${requestId}/claim`,
+    `${BLOOD_BANK_URL}/requests/${requestId}/claim`,
     {
       method: "POST",
       headers: {

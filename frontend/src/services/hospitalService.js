@@ -1,7 +1,9 @@
-const API_URL = "http://localhost:5000/api/hospitals";
+import API_URL from "./apiConfig";
+
+const HOSPITAL_URL = `${API_URL}/hospitals`;
 
 export const getHospitalProfile = async (token) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${HOSPITAL_URL}/profile`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -19,7 +21,7 @@ export const getHospitalProfile = async (token) => {
 };
 
 export const createHospitalProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${HOSPITAL_URL}/profile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -40,7 +42,7 @@ export const createHospitalProfile = async (token, profileData) => {
 };
 
 export const updateHospitalProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${HOSPITAL_URL}/profile`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",

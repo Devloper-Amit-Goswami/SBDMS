@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import API_URL from "../../services/apiConfig";
 
-const API_URL = "http://localhost:5000/api/admin";
+const ADMIN_URL = `${API_URL}/admin`;
 
 function AdminDashboard() {
   const { user, token, logout } = useAuth();
@@ -22,19 +23,19 @@ function AdminDashboard() {
 
       const [hospitalResponse, bloodBankResponse, donorResponse] =
         await Promise.all([
-          fetch(`${API_URL}/hospitals`, {
+          fetch(`${ADMIN_URL}/hospitals`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
 
-          fetch(`${API_URL}/blood-banks`, {
+          fetch(`${ADMIN_URL}/blood-banks`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
 
-          fetch(`${API_URL}/donors`, {
+          fetch(`${ADMIN_URL}/donors`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -93,7 +94,7 @@ function AdminDashboard() {
       setError("");
       setMessage("");
 
-      const response = await fetch(`${API_URL}/${type}/${id}/verification`, {
+      const response = await fetch(`${ADMIN_URL}/${type}/${id}/verification`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -141,7 +142,7 @@ function AdminDashboard() {
       setError("");
       setMessage("");
 
-      const response = await fetch(`${API_URL}/donors/${donorId}/status`, {
+      const response = await fetch(`${ADMIN_URL}/donors/${donorId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

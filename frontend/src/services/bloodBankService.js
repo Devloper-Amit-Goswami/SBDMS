@@ -1,9 +1,10 @@
+import API_URL from "./apiConfig";
 
-const API_URL = "http://localhost:5000/api/blood-banks";
+const BLOOD_BANK_URL = `${API_URL}/blood-banks`;
 
 // Get logged-in blood bank profile
 export const getBloodBankProfile = async (token) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${BLOOD_BANK_URL}/profile`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -22,7 +23,7 @@ export const getBloodBankProfile = async (token) => {
 
 // Create blood bank profile
 export const createBloodBankProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${BLOOD_BANK_URL}/profile`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -44,7 +45,7 @@ export const createBloodBankProfile = async (token, profileData) => {
 
 // Update blood bank profile
 export const updateBloodBankProfile = async (token, profileData) => {
-  const response = await fetch(`${API_URL}/profile`, {
+  const response = await fetch(`${BLOOD_BANK_URL}/profile`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
