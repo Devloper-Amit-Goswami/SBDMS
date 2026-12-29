@@ -121,9 +121,9 @@ const reviewBloodBankVerification = async (req, res) => {
       });
     }
 
-    if (!["APPROVED", "REJECTED"].includes(verificationStatus)) {
+    if (!["PENDING", "APPROVED", "REJECTED"].includes(verificationStatus)) {
       return res.status(400).json({
-        message: "Status must be APPROVED or REJECTED.",
+        message: "Status must be PENDING, APPROVED or REJECTED.",
       });
     }
 

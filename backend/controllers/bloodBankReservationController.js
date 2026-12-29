@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const BloodBank = require("../models/BloodBank");
 const BloodRequest = require("../models/BloodRequest");
@@ -26,6 +25,13 @@ const reserveBloodRequest = async (req, res) => {
       });
     }
 
+    if (bloodBank.verificationStatus !== "APPROVED") {
+      return res.status(403).json({
+        message:
+          "Your blood bank account is not approved yet. Please wait for administrator verification.",
+      });
+    }
+
     session = await mongoose.startSession();
 
     let createdReservation;
@@ -40,11 +46,7 @@ const reserveBloodRequest = async (req, res) => {
         throw new Error("REQUEST_NOT_FOUND");
       }
 
-      if (
-        !["UNDER_REVIEW", "PROCESSING"].includes(
-          bloodRequest.status
-        )
-      ) {
+      if (!["UNDER_REVIEW", "PROCESSING"].includes(bloodRequest.status)) {
         throw new Error("INVALID_REQUEST_STATUS");
       }
 
@@ -55,11 +57,10 @@ const reserveBloodRequest = async (req, res) => {
         throw new Error("INVALID_REQUEST_QUANTITY");
       }
 
-      const existingReservation =
-        await BloodReservation.findOne({
-          bloodRequestId: bloodRequest._id,
-          status: "ACTIVE",
-        }).session(session);
+      const existingReservation = await BloodReservation.findOne({
+        bloodRequestId: bloodRequest._id,
+        status: "ACTIVE",
+      }).session(session);
 
       if (existingReservation) {
         throw new Error("ACTIVE_RESERVATION_EXISTS");
@@ -77,10 +78,7 @@ const reserveBloodRequest = async (req, res) => {
         expiryDate: { $gt: now },
         status: { $nin: ["EXPIRED", "CANCELLED"] },
         $expr: {
-          $gt: [
-            "$quantity",
-            { $ifNull: ["$reservedQuantity", 0] },
-          ],
+          $gt: ["$quantity", { $ifNull: ["$reservedQuantity", 0] }],
         },
       })
         .sort({ expiryDate: 1, createdAt: 1, _id: 1 })
@@ -98,10 +96,7 @@ const reserveBloodRequest = async (req, res) => {
 
         if (available <= 0) continue;
 
-        const allocatedQuantity = Math.min(
-          available,
-          remaining
-        );
+        const allocatedQuantity = Math.min(available, remaining);
 
         allocations.push({
           inventoryId: batch._id,
@@ -125,7 +120,7 @@ const reserveBloodRequest = async (req, res) => {
             allocations,
           },
         ],
-        { session }
+        { session },
       );
 
       createdReservation = reservationRecords[0];
@@ -133,40 +128,39 @@ const reserveBloodRequest = async (req, res) => {
       for (const allocation of allocations) {
         // Atomic availability check prevents two concurrent
         // reservations from exceeding the batch quantity.
-        const updatedBatch =
-          await BloodInventory.findOneAndUpdate(
-            {
-              _id: allocation.inventoryId,
-              bloodBankId: bloodBank._id,
-              expiryDate: { $gt: now },
-              status: { $nin: ["EXPIRED", "CANCELLED"] },
-              $expr: {
-                $gte: [
-                  {
-                    $subtract: [
-                      "$quantity",
-                      {
-                        $ifNull: ["$reservedQuantity", 0],
-                      },
-                    ],
-                  },
-                  allocation.quantity,
-                ],
-              },
+        const updatedBatch = await BloodInventory.findOneAndUpdate(
+          {
+            _id: allocation.inventoryId,
+            bloodBankId: bloodBank._id,
+            expiryDate: { $gt: now },
+            status: { $nin: ["EXPIRED", "CANCELLED"] },
+            $expr: {
+              $gte: [
+                {
+                  $subtract: [
+                    "$quantity",
+                    {
+                      $ifNull: ["$reservedQuantity", 0],
+                    },
+                  ],
+                },
+                allocation.quantity,
+              ],
             },
-            {
-              $inc: {
-                reservedQuantity: allocation.quantity,
-              },
-              $set: {
-                status: "RESERVED",
-              },
+          },
+          {
+            $inc: {
+              reservedQuantity: allocation.quantity,
             },
-            {
-              session,
-              returnDocument: "after",
-            }
-          );
+            $set: {
+              status: "RESERVED",
+            },
+          },
+          {
+            session,
+            returnDocument: "after",
+          },
+        );
 
         if (!updatedBatch) {
           throw new Error("INVENTORY_CHANGED");
@@ -180,35 +174,33 @@ const reserveBloodRequest = async (req, res) => {
               transactionType: "RESERVED",
               quantity: allocation.quantity,
               referenceId: createdReservation._id,
-              reason:
-                `Stock reserved for blood request ${bloodRequest._id}.`,
+              reason: `Stock reserved for blood request ${bloodRequest._id}.`,
             },
           ],
-          { session }
+          { session },
         );
       }
 
       // The entire request is now reserved.
-      const updatedRequest =
-        await BloodRequest.findOneAndUpdate(
-          {
-            _id: bloodRequest._id,
-            bloodBankId: bloodBank._id,
-            status: {
-              $in: ["UNDER_REVIEW", "PROCESSING"],
-            },
+      const updatedRequest = await BloodRequest.findOneAndUpdate(
+        {
+          _id: bloodRequest._id,
+          bloodBankId: bloodBank._id,
+          status: {
+            $in: ["UNDER_REVIEW", "PROCESSING"],
           },
-          {
-            $set: {
-              status: "MATCHED",
-            },
+        },
+        {
+          $set: {
+            status: "MATCHED",
           },
-          {
-            session,
-            returnDocument: "after",
-            runValidators: true,
-          }
-        );
+        },
+        {
+          session,
+          returnDocument: "after",
+          runValidators: true,
+        },
+      );
 
       if (!updatedRequest) {
         throw new Error("REQUEST_STATUS_CHANGED");
@@ -220,16 +212,10 @@ const reserveBloodRequest = async (req, res) => {
       reservation: createdReservation,
     });
   } catch (error) {
-    console.error(
-      "Reserve blood request error:",
-      error.message
-    );
+    console.error("Reserve blood request error:", error.message);
 
     const knownErrors = {
-      REQUEST_NOT_FOUND: [
-        404,
-        "Blood request not found for this blood bank.",
-      ],
+      REQUEST_NOT_FOUND: [404, "Blood request not found for this blood bank."],
       INVALID_REQUEST_STATUS: [
         409,
         "The request must be under review or processing before stock can be reserved.",
@@ -258,8 +244,7 @@ const reserveBloodRequest = async (req, res) => {
 
     if (error.code === 11000) {
       return res.status(409).json({
-        message:
-          "This request already has an active reservation.",
+        message: "This request already has an active reservation.",
       });
     }
 
@@ -269,10 +254,7 @@ const reserveBloodRequest = async (req, res) => {
       return res.status(status).json({ message });
     }
 
-    if (
-      error.name === "ValidationError" ||
-      error.name === "CastError"
-    ) {
+    if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({
         message: "Invalid reservation data.",
       });
@@ -287,7 +269,6 @@ const reserveBloodRequest = async (req, res) => {
     }
   }
 };
-
 
 const releaseBloodReservation = async (req, res) => {
   let session;
@@ -306,6 +287,13 @@ const releaseBloodReservation = async (req, res) => {
     if (!bloodBank) {
       return res.status(404).json({
         message: "Blood bank profile not found.",
+      });
+    }
+
+    if (bloodBank.verificationStatus !== "APPROVED") {
+      return res.status(403).json({
+        message:
+          "Your blood bank account is not approved yet. Please wait for administrator verification.",
       });
     }
 
@@ -355,19 +343,24 @@ const releaseBloodReservation = async (req, res) => {
           {
             session,
             returnDocument: "after",
-          }
+          },
         );
 
         if (!inventory) {
           throw new Error("INVENTORY_RESERVATION_MISMATCH");
         }
 
-        // Keep RESERVED only if all remaining stock is reserved.
         const remainingReserved = inventory.reservedQuantity || 0;
-        const nextStatus =
-          remainingReserved >= inventory.quantity
-            ? "RESERVED"
-            : "AVAILABLE";
+
+        let nextStatus;
+
+        if (inventory.expiryDate <= new Date()) {
+          nextStatus = "EXPIRED";
+        } else if (remainingReserved >= inventory.quantity) {
+          nextStatus = "RESERVED";
+        } else {
+          nextStatus = "AVAILABLE";
+        }
 
         inventory.status = nextStatus;
         await inventory.save({ session });
@@ -380,11 +373,10 @@ const releaseBloodReservation = async (req, res) => {
               transactionType: "RELEASED",
               quantity: allocation.quantity,
               referenceId: reservation._id,
-              reason:
-                `Reserved stock released for blood request ${bloodRequest._id}.`,
+              reason: `Reserved stock released for blood request ${bloodRequest._id}.`,
             },
           ],
-          { session }
+          { session },
         );
       }
 
@@ -403,20 +395,14 @@ const releaseBloodReservation = async (req, res) => {
       reservation: releasedReservation,
     });
   } catch (error) {
-    console.error(
-      "Release blood reservation error:",
-      error.message
-    );
+    console.error("Release blood reservation error:", error.message);
 
     const knownErrors = {
       ACTIVE_RESERVATION_NOT_FOUND: [
         404,
         "Active reservation not found for this blood bank.",
       ],
-      REQUEST_NOT_FOUND: [
-        404,
-        "Associated blood request not found.",
-      ],
+      REQUEST_NOT_FOUND: [404, "Associated blood request not found."],
       INVALID_REQUEST_STATUS: [
         409,
         "Only a matched, unfulfilled request can have its reservation released.",
@@ -432,10 +418,7 @@ const releaseBloodReservation = async (req, res) => {
       return res.status(status).json({ message });
     }
 
-    if (
-      error.name === "ValidationError" ||
-      error.name === "CastError"
-    ) {
+    if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({
         message: "Invalid reservation data.",
       });
@@ -450,7 +433,6 @@ const releaseBloodReservation = async (req, res) => {
     }
   }
 };
-
 
 const issueBloodReservation = async (req, res) => {
   let session;
@@ -469,6 +451,13 @@ const issueBloodReservation = async (req, res) => {
     if (!bloodBank) {
       return res.status(404).json({
         message: "Blood bank profile not found.",
+      });
+    }
+
+    if (bloodBank.verificationStatus !== "APPROVED") {
+      return res.status(403).json({
+        message:
+          "Your blood bank account is not approved yet. Please wait for administrator verification.",
       });
     }
 
@@ -544,7 +533,7 @@ const issueBloodReservation = async (req, res) => {
           {
             session,
             returnDocument: "after",
-          }
+          },
         );
 
         if (!inventory) {
@@ -568,11 +557,10 @@ const issueBloodReservation = async (req, res) => {
               transactionType: "REQUEST_OUT",
               quantity: allocation.quantity,
               referenceId: reservation._id,
-              reason:
-                `Blood issued for fulfilled request ${bloodRequest._id}.`,
+              reason: `Blood issued for fulfilled request ${bloodRequest._id}.`,
             },
           ],
-          { session }
+          { session },
         );
       }
 
@@ -598,18 +586,12 @@ const issueBloodReservation = async (req, res) => {
         404,
         "Active reservation not found for this blood bank.",
       ],
-      REQUEST_NOT_FOUND: [
-        404,
-        "Associated blood request not found.",
-      ],
+      REQUEST_NOT_FOUND: [404, "Associated blood request not found."],
       INVALID_REQUEST_STATUS: [
         409,
         "Only a matched request can be fulfilled by issuing its reservation.",
       ],
-      EMPTY_RESERVATION: [
-        409,
-        "The reservation has no stock allocations.",
-      ],
+      EMPTY_RESERVATION: [409, "The reservation has no stock allocations."],
       INVENTORY_RESERVATION_MISMATCH: [
         409,
         "Reserved inventory is no longer valid. No changes were committed.",
@@ -636,7 +618,6 @@ const issueBloodReservation = async (req, res) => {
     }
   }
 };
-
 
 module.exports = {
   reserveBloodRequest,

@@ -1,16 +1,10 @@
-
 const BloodBank = require("../models/BloodBank");
 
 // Create blood bank profile
 const createBloodBankProfile = async (req, res) => {
   try {
-    const {
-      bloodBankName,
-      phone,
-      address,
-      location,
-      registrationNumber,
-    } = req.body;
+    const { bloodBankName, phone, address, location, registrationNumber } =
+      req.body;
 
     if (!bloodBankName) {
       return res.status(400).json({
@@ -39,33 +33,36 @@ const createBloodBankProfile = async (req, res) => {
     });
 
     res.status(201).json({
-      message:
-        "Blood bank profile created. Verification is pending.",
+      message: "Blood bank profile created. Verification is pending.",
       bloodBank,
     });
   } catch (error) {
-    console.error(
-      "Create blood bank profile error:",
-      error.message
-    );
+    console.error("Create blood bank profile error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while creating blood bank profile.",
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Blood bank profile already exists.",
+      });
+    }
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid blood bank profile data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while creating blood bank profile.",
     });
   }
 };
-
 
 // Get logged-in blood bank profile
 const getBloodBankProfile = async (req, res) => {
   try {
     const bloodBank = await BloodBank.findOne({
       userId: req.user.userId,
-    }).populate(
-      "userId",
-      "name email phone role"
-    );
+    }).populate("userId", "name email phone role");
 
     if (!bloodBank) {
       return res.status(404).json({
@@ -77,18 +74,13 @@ const getBloodBankProfile = async (req, res) => {
       bloodBank,
     });
   } catch (error) {
-    console.error(
-      "Get blood bank profile error:",
-      error.message
-    );
+    console.error("Get blood bank profile error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving blood bank profile.",
+      message: "Server error while retrieving blood bank profile.",
     });
   }
 };
-
 
 // Update logged-in blood bank profile
 const updateBloodBankProfile = async (req, res) => {
@@ -136,7 +128,7 @@ const updateBloodBankProfile = async (req, res) => {
     const requiresReview = verificationFields.some(
       (field) =>
         updates[field] !== undefined &&
-        updates[field] !== existingBloodBank[field]
+        updates[field] !== existingBloodBank[field],
     );
 
     if (requiresReview) {
@@ -156,7 +148,7 @@ const updateBloodBankProfile = async (req, res) => {
       {
         new: true,
         runValidators: true,
-      }
+      },
     );
 
     res.status(200).json({
@@ -166,18 +158,19 @@ const updateBloodBankProfile = async (req, res) => {
       bloodBank,
     });
   } catch (error) {
-    console.error(
-      "Update blood bank profile error:",
-      error.message
-    );
+    console.error("Update blood bank profile error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while updating blood bank profile.",
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid blood bank profile data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while updating blood bank profile.",
     });
   }
 };
-
 
 module.exports = {
   createBloodBankProfile,

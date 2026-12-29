@@ -2,19 +2,36 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+const allowedRoles = ["DONOR", "HOSPITAL", "BLOOD_BANK"];
+
 // Register a new user
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password, phone } = req.body;
+    const { name, email, password, phone, role } = req.body;
 
-    if (!name || !email || !password) {
+    if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
         message: "Name, email and password are required.",
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const selectedRole = role || "DONOR";
+
+    if (!allowedRoles.includes(selectedRole)) {
+      return res.status(400).json({
+        message: "Invalid registration role.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: "Password must contain at least 8 characters.",
+      });
+    }
+
     const existingUser = await User.findOne({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
     });
 
     if (existingUser) {
@@ -27,15 +44,24 @@ const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: name.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
       phone,
-      role: "DONOR",
+      role: selectedRole,
     });
 
-    res.status(201).json({
-      message: "User registered successfully.",
+    const messages = {
+      DONOR:
+        "Donor account registered successfully. Please log in and complete your profile.",
+      HOSPITAL:
+        "Hospital account registered successfully. Please log in and complete your hospital profile. Admin verification will be required.",
+      BLOOD_BANK:
+        "Blood bank account registered successfully. Please log in and complete your blood bank profile. Admin verification will be required.",
+    };
+
+    return res.status(201).json({
+      message: messages[selectedRole],
       user: {
         id: user._id,
         name: user.name,
@@ -47,28 +73,25 @@ const registerUser = async (req, res) => {
   } catch (error) {
     console.error("Registration error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error during registration.",
     });
   }
 };
-
 
 // Login user
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Validate input
     if (!email || !password) {
       return res.status(400).json({
         message: "Email and password are required.",
       });
     }
 
-    // Find user
     const user = await User.findOne({
-      email: email.toLowerCase(),
+      email: email.trim().toLowerCase(),
     });
 
     if (!user) {
@@ -77,18 +100,13 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Check account status
     if (!user.isActive) {
       return res.status(403).json({
         message: "Your account is inactive.",
       });
     }
 
-    // Compare password
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -96,7 +114,6 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Generate JWT
     const token = jwt.sign(
       {
         userId: user._id,
@@ -105,11 +122,10 @@ const loginUser = async (req, res) => {
       process.env.JWT_SECRET,
       {
         expiresIn: "1d",
-      }
+      },
     );
 
-    // Send response
-    res.status(200).json({
+    return res.status(200).json({
       message: "Login successful.",
       token,
       user: {
@@ -121,14 +137,25 @@ const loginUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Login error:", error.message);
+    console.error("Registration error:", error.message);
 
-    res.status(500).json({
-      message: "Server error during login.",
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "User with this email already exists.",
+      });
+    }
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid registration data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error during registration.",
     });
   }
 };
-
 
 module.exports = {
   registerUser,

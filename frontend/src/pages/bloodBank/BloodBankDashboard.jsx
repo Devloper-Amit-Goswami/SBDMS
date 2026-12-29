@@ -26,6 +26,11 @@ function BloodBankDashboard() {
       description: "Record adjustments and view transaction history.",
       path: "/blood-bank/transactions",
     },
+    {
+      title: "Notifications",
+      description: "View emergency blood request alerts and other updates.",
+      path: "/blood-bank/notifications",
+    },
   ];
 
   const handleLogout = () => {
@@ -54,7 +59,7 @@ function BloodBankDashboard() {
           </button>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {dashboardCards.map((card) => (
             <div key={card.title} className="rounded-xl bg-white p-6 shadow">
               <h2 className="mb-3 text-xl font-semibold text-gray-800">

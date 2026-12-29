@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const donationSchema = new mongoose.Schema(
@@ -68,6 +69,7 @@ const donationSchema = new mongoose.Schema(
         "RECORDED",
         "ACCEPTED",
         "PROCESSED",
+        "COMPLETED",
         "USED",
         "EXPIRED",
         "CANCELLED",

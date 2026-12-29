@@ -1,4 +1,5 @@
 const Donor = require("../models/Donor");
+const BloodBank = require("../models/BloodBank");
 
 const isValidLocation = (location) => {
   if (!location || location.type !== "Point") {
@@ -76,7 +77,19 @@ const createDonorProfile = async (req, res) => {
   } catch (error) {
     console.error("Create donor profile error:", error.message);
 
-    res.status(500).json({
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Donor profile already exists.",
+      });
+    }
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid donor profile data.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error while creating donor profile.",
     });
   }
@@ -117,7 +130,6 @@ const updateDonorProfile = async (req, res) => {
       "address",
       "location",
       "availabilityStatus",
-      "lastDonationDate",
     ];
 
     const updates = {};
@@ -161,7 +173,13 @@ const updateDonorProfile = async (req, res) => {
   } catch (error) {
     console.error("Update donor profile error:", error.message);
 
-    res.status(500).json({
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid donor profile data.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error while updating donor profile.",
     });
   }
@@ -170,6 +188,22 @@ const updateDonorProfile = async (req, res) => {
 // Find nearby available donors
 const getNearbyDonors = async (req, res) => {
   try {
+    const bloodBank = await BloodBank.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!bloodBank) {
+      return res.status(404).json({
+        message: "Blood bank profile not found.",
+      });
+    }
+
+    if (bloodBank.verificationStatus !== "APPROVED") {
+      return res.status(403).json({
+        message:
+          "Your blood bank account is not approved yet. Please wait for administrator verification.",
+      });
+    }
     const longitude = Number(req.query.longitude);
     const latitude = Number(req.query.latitude);
 
@@ -239,9 +273,9 @@ const getNearbyDonors = async (req, res) => {
       filter.bloodGroup = bloodGroup;
     }
 
-    const donors = await Donor.find(filter).select(
-      "bloodGroup address location availabilityStatus",
-    );
+    const donors = await Donor.find(filter)
+      .select("bloodGroup availabilityStatus")
+      .lean();
 
     res.status(200).json({
       count: donors.length,

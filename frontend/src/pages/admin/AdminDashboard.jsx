@@ -185,8 +185,44 @@ function AdminDashboard() {
   };
 
   const renderActions = (institution, type) => {
-    if ((institution.verificationStatus || "PENDING") !== "PENDING") {
-      return renderStatus(institution.verificationStatus);
+    const currentStatus = institution.verificationStatus || "PENDING";
+
+    if (type === "blood-banks" && currentStatus !== "PENDING") {
+      return (
+        <div className="flex flex-wrap gap-2">
+          {renderStatus(currentStatus)}
+
+          {currentStatus === "REJECTED" && (
+            <button
+              onClick={() =>
+                reviewInstitution(type, institution._id, "APPROVED")
+              }
+              className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700"
+            >
+              Approve
+            </button>
+          )}
+
+          <button
+            onClick={() => {
+              const confirmed = window.confirm(
+                `Set ${institution.bloodBankName} back to PENDING?`,
+              );
+
+              if (confirmed) {
+                reviewInstitution(type, institution._id, "PENDING");
+              }
+            }}
+            className="rounded bg-yellow-600 px-3 py-1 text-white hover:bg-yellow-700"
+          >
+            Set Pending
+          </button>
+        </div>
+      );
+    }
+
+    if (currentStatus !== "PENDING") {
+      return renderStatus(currentStatus);
     }
 
     return (

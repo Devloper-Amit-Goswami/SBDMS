@@ -1,5 +1,30 @@
 const BloodRequest = require("../models/BloodRequest");
 const Hospital = require("../models/Hospital");
+const BloodBank = require("../models/BloodBank");
+const Notification = require("../models/Notification");
+
+const notifyApprovedBloodBanks = async (bloodRequest) => {
+  const approvedBloodBanks = await BloodBank.find({
+    verificationStatus: "APPROVED",
+  })
+    .select("userId")
+    .lean();
+
+  if (approvedBloodBanks.length === 0) {
+    return;
+  }
+
+  const notifications = approvedBloodBanks.map((bank) => ({
+    recipientId: bank.userId,
+    type: "EMERGENCY_BLOOD_REQUEST",
+    title: "New Emergency Blood Request",
+    message: `An emergency request has been submitted for ${bloodRequest.quantity} unit(s) of ${bloodRequest.bloodGroup} ${bloodRequest.bloodComponent}. Reason: ${bloodRequest.reason}.`,
+    relatedId: bloodRequest._id,
+    relatedModel: "BloodRequest",
+  }));
+
+  await Notification.insertMany(notifications);
+};
 
 // Check whether hospital is approved
 const getApprovedHospital = async (userId) => {
@@ -82,6 +107,17 @@ const createBloodRequest = async (req, res) => {
       location,
     });
 
+    if (urgencyLevel === "EMERGENCY") {
+      try {
+        await notifyApprovedBloodBanks(bloodRequest);
+      } catch (notificationError) {
+        console.error(
+          "Emergency notification error:",
+          notificationError.message,
+        );
+      }
+    }
+
     res.status(201).json({
       message: "Blood request created successfully.",
       bloodRequest,
@@ -89,7 +125,19 @@ const createBloodRequest = async (req, res) => {
   } catch (error) {
     console.error("Create blood request error:", error.message);
 
-    res.status(500).json({
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "A duplicate blood request was detected.",
+      });
+    }
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid blood request data.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error while creating blood request.",
     });
   }
@@ -143,14 +191,26 @@ const createEmergencyBloodRequest = async (req, res) => {
       status: "SUBMITTED",
     });
 
-    res.status(201).json({
+    // Notify all approved blood banks.
+    try {
+      await notifyApprovedBloodBanks(bloodRequest);
+    } catch (notificationError) {
+      console.error("Emergency notification error:", notificationError.message);
+    }
+    return res.status(201).json({
       message: "Emergency blood request created successfully.",
       bloodRequest,
     });
   } catch (error) {
     console.error("Create emergency blood request error:", error.message);
 
-    res.status(500).json({
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid emergency blood request data.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error while creating emergency blood request.",
     });
   }
@@ -377,6 +437,21 @@ const updateBloodRequest = async (req, res) => {
       return res.status(409).json({
         message: "The request is no longer submitted and cannot be edited.",
       });
+    }
+
+    // Notify approved blood banks if request becomes an emergency.
+    if (
+      existingRequest.urgencyLevel !== "EMERGENCY" &&
+      bloodRequest.urgencyLevel === "EMERGENCY"
+    ) {
+      try {
+        await notifyApprovedBloodBanks(bloodRequest);
+      } catch (notificationError) {
+        console.error(
+          "Emergency notification error:",
+          notificationError.message,
+        );
+      }
     }
 
     return res.status(200).json({

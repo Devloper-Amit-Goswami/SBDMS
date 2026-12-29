@@ -1,4 +1,3 @@
-
 const Hospital = require("../models/Hospital");
 
 // Create hospital profile
@@ -41,33 +40,36 @@ const createHospitalProfile = async (req, res) => {
     });
 
     res.status(201).json({
-      message:
-        "Hospital profile created. Verification is pending.",
+      message: "Hospital profile created. Verification is pending.",
       hospital,
     });
   } catch (error) {
-    console.error(
-      "Create hospital profile error:",
-      error.message
-    );
+    console.error("Create hospital profile error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while creating hospital profile.",
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Hospital profile already exists.",
+      });
+    }
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid hospital profile data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while creating hospital profile.",
     });
   }
 };
-
 
 // Get hospital profile
 const getHospitalProfile = async (req, res) => {
   try {
     const hospital = await Hospital.findOne({
       userId: req.user.userId,
-    }).populate(
-      "userId",
-      "name email phone role"
-    );
+    }).populate("userId", "name email phone role");
 
     if (!hospital) {
       return res.status(404).json({
@@ -79,18 +81,13 @@ const getHospitalProfile = async (req, res) => {
       hospital,
     });
   } catch (error) {
-    console.error(
-      "Get hospital profile error:",
-      error.message
-    );
+    console.error("Get hospital profile error:", error.message);
 
     res.status(500).json({
-      message:
-        "Server error while retrieving hospital profile.",
+      message: "Server error while retrieving hospital profile.",
     });
   }
 };
-
 
 // Update hospital profile
 const updateHospitalProfile = async (req, res) => {
@@ -140,7 +137,7 @@ const updateHospitalProfile = async (req, res) => {
     const requiresReview = verificationFields.some(
       (field) =>
         updates[field] !== undefined &&
-        updates[field] !== existingHospital[field]
+        updates[field] !== existingHospital[field],
     );
 
     if (requiresReview) {
@@ -160,7 +157,7 @@ const updateHospitalProfile = async (req, res) => {
       {
         new: true,
         runValidators: true,
-      }
+      },
     );
 
     res.status(200).json({
@@ -170,18 +167,19 @@ const updateHospitalProfile = async (req, res) => {
       hospital,
     });
   } catch (error) {
-    console.error(
-      "Update hospital profile error:",
-      error.message
-    );
+    console.error("Update hospital profile error:", error.message);
 
-    res.status(500).json({
-      message:
-        "Server error while updating hospital profile.",
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid hospital profile data.",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error while updating hospital profile.",
     });
   }
 };
-
 
 module.exports = {
   createHospitalProfile,

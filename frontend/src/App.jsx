@@ -20,6 +20,7 @@ import BloodBankInventory from "./pages/bloodBank/BloodBankInventory";
 import BloodBankTransactions from "./pages/bloodBank/BloodBankTransactions";
 import DonorMatchingRequests from "./pages/donor/DonorMatchingRequests";
 import HospitalNotificationList from "./pages/hospital/HospitalNotificationList";
+import BloodBankNotificationList from "./pages/bloodBank/BloodBankNotificationList";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -188,6 +189,15 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["HOSPITAL"]}>
               <HospitalNotificationList />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/blood-bank/notifications"
+          element={
+            <ProtectedRoute allowedRoles={["BLOOD_BANK"]}>
+              <BloodBankNotificationList />
             </ProtectedRoute>
           }
         />

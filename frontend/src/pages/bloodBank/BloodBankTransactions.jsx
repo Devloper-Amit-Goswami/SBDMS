@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -83,7 +82,6 @@ function BloodBankTransactions() {
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="mx-auto max-w-7xl">
-
         {/* Header */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -133,8 +131,8 @@ function BloodBankTransactions() {
           </h2>
 
           <p className="mb-4 text-sm text-gray-600">
-            This form records an adjustment in the transaction history.
-            It does not directly change the inventory quantity.
+            This form records an adjustment in the transaction history. It does
+            not directly change the inventory quantity.
           </p>
 
           {inventory.length === 0 ? (
@@ -166,7 +164,8 @@ function BloodBankTransactions() {
 
                   {inventory.map((item) => (
                     <option key={item._id} value={item._id}>
-                      {item.bloodGroup} - {item.bloodComponent?.replaceAll("_", " ")}
+                      {item.bloodGroup} -{" "}
+                      {item.bloodComponent?.replaceAll("_", " ")}
                     </option>
                   ))}
                 </select>
@@ -262,20 +261,26 @@ function BloodBankTransactions() {
                       </td>
 
                       <td className="p-4">
-                        {item.inventoryId?.bloodComponent?.replaceAll("_", " ") || "N/A"}
+                        {item.inventoryId?.bloodComponent?.replaceAll(
+                          "_",
+                          " ",
+                        ) || "N/A"}
                       </td>
 
                       <td className="p-4">
-                        {item.transactionType}
+                        {{
+                          DONATION_IN: "Donation Received",
+                          REQUEST_OUT: "Blood Issued",
+                          ADJUSTMENT: "Adjustment Record",
+                          EXPIRED: "Expired Stock",
+                          RESERVED: "Blood Reserved",
+                          RELEASED: "Reservation Released",
+                        }[item.transactionType] || item.transactionType}
                       </td>
 
-                      <td className="p-4">
-                        {item.quantity}
-                      </td>
+                      <td className="p-4">{item.quantity}</td>
 
-                      <td className="p-4">
-                        {item.reason || "N/A"}
-                      </td>
+                      <td className="p-4">{item.reason || "N/A"}</td>
 
                       <td className="p-4">
                         {new Date(item.createdAt).toLocaleDateString()}
@@ -287,7 +292,6 @@ function BloodBankTransactions() {
             </div>
           )}
         </div>
-
       </div>
     </div>
   );

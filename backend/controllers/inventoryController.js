@@ -47,9 +47,11 @@ const addInventory = async (req, res) => {
       });
     }
 
-    if (quantity <= 0) {
+    const parsedQuantity = Number(quantity);
+
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
       return res.status(400).json({
-        message: "Quantity must be greater than zero.",
+        message: "Quantity must be a positive whole number.",
       });
     }
 
@@ -81,7 +83,7 @@ const addInventory = async (req, res) => {
       bloodBankId: bloodBank._id,
       bloodGroup,
       bloodComponent,
-      quantity,
+      quantity: parsedQuantity,
       expiryDate: parsedExpiryDate,
       status: "AVAILABLE",
     });
@@ -93,7 +95,13 @@ const addInventory = async (req, res) => {
   } catch (error) {
     console.error("Add inventory error:", error.message);
 
-    res.status(500).json({
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid blood inventory data.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error while adding blood inventory.",
     });
   }
@@ -164,6 +172,11 @@ const updateInventory = async (req, res) => {
     }
 
     const bloodBank = result.bloodBank;
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid inventory ID.",
+      });
+    }
 
     const forbiddenFields = ["quantity", "status", "bloodBankId"];
 
@@ -179,7 +192,7 @@ const updateInventory = async (req, res) => {
       });
     }
 
-    const allowedFields = ["bloodGroup", "bloodComponent", "expiryDate"];
+    const allowedFields = ["expiryDate"];
 
     const updates = {};
 
@@ -195,6 +208,31 @@ const updateInventory = async (req, res) => {
       });
     }
 
+    // Check whether the inventory record exists
+    const existingInventory = await BloodInventory.findOne({
+      _id: req.params.id,
+      bloodBankId: bloodBank._id,
+    });
+
+    if (!existingInventory) {
+      return res.status(404).json({
+        message: "Inventory record not found.",
+      });
+    }
+
+    // Check whether the inventory has transaction history
+    const existingTransaction = await InventoryTransaction.exists({
+      inventoryId: existingInventory._id,
+      bloodBankId: bloodBank._id,
+    });
+
+    if (existingTransaction) {
+      return res.status(409).json({
+        message:
+          "Inventory with transaction history cannot be modified. Preserve it for audit purposes.",
+      });
+    }
+
     if (updates.expiryDate !== undefined) {
       const newExpiryDate = new Date(updates.expiryDate);
 
@@ -204,17 +242,6 @@ const updateInventory = async (req, res) => {
       ) {
         return res.status(400).json({
           message: "A valid future expiry date is required.",
-        });
-      }
-
-      const existingInventory = await BloodInventory.findOne({
-        _id: req.params.id,
-        bloodBankId: bloodBank._id,
-      });
-
-      if (!existingInventory) {
-        return res.status(404).json({
-          message: "Inventory record not found.",
         });
       }
 
@@ -230,12 +257,6 @@ const updateInventory = async (req, res) => {
       }
 
       updates.expiryDate = newExpiryDate;
-    }
-
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({
-        message: "Invalid inventory ID.",
-      });
     }
 
     const inventory = await BloodInventory.findOneAndUpdate(
@@ -306,7 +327,11 @@ const deleteInventory = async (req, res) => {
       });
     }
 
-    if (inventory.quantity > 0 || inventory.status === "RESERVED") {
+    if (
+      inventory.quantity > 0 ||
+      inventory.reservedQuantity > 0 ||
+      inventory.status === "RESERVED"
+    ) {
       return res.status(400).json({
         message:
           "Inventory with remaining or reserved stock cannot be deleted.",
